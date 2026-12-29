@@ -1,24 +1,24 @@
 # CHANGELOG
 
-## Unreleased
+## [0.6.0](https://github.com/any-design/anyui/compare/v0.5.2...v0.6.0) (2026-12-29)
 
 ### New components
 
 - Add Autocomplete with cancellable suggestions, InputNumber with decimal stepping, Badge, Breadcrumb and Skeleton in Vue, React and Svelte.
 
-### Behavior changes
+### Upgrade notes
 
-- The base stylesheet now sets `color` and `font-family` once on `body` and lets them inherit, instead of forcing `color: var(--text)` on every `div`, `span`, `p`, `a`, `input`, `button`, `textarea` and `pre`. Text and `currentColor` icons now follow the color of their container. Apps that relied on the old reset, for example dark text inside a colored container that never set its own text color, may need an explicit `color`. Form controls inherit through a zero-specificity `:where()` rule, so app styles still win.
-- Controls share one size scale, set by new `--a-control-height*`, `--a-control-radius*` and `--a-font-size*` tokens: 32 / 40 / 48px tall with 10 / 14 / 18px corners. Button and ProgressButton shrink from 42 / 52px to 40 / 48px. Bordered Inputs no longer render 2px taller than their 40px box. Inputs, Selects and Textareas take the same corner radius as Buttons. The segmented control and OTP cells move from 44 / 52 and 34 / 44 / 54px onto the scale.
-- Tags are rounded rectangles by default and pills with `round`, as documented; they were always pills before. Tag sizes are 20 / 24 / 28px.
-- Component text uses one type scale (12 / 13 / 14 / 16 / 18px) in place of 17 ad-hoc sizes. Checkbox and Radio labels, menu rows, Pagination and list items now use 14px instead of inheriting 16px or using 15px. Textarea text no longer falls back to the browser's 13.33px.
+- Text and `currentColor` icons now inherit the container color. The base stylesheet sets `color` and `font-family` on `body` and uses a zero-specificity `:where()` rule for form controls. If your app relied on the old per-element reset, set an explicit `color` on affected containers.
+- Controls share a 32 / 40 / 48px height scale with 10 / 14 / 18px corners. Customize these values with the new `--a-control-height*`, `--a-control-radius*` and `--a-font-size*` tokens. Button and ProgressButton shrink from 42 / 52px to 40 / 48px. Bordered Inputs no longer render 2px taller than their 40px box. Inputs, Selects and Textareas take the same corner radius as Buttons. The segmented control and OTP cells move from 44 / 52 and 34 / 44 / 54px onto the scale.
+- Tags are rounded rectangles by default. Set `round` to retain the pill shape. Tag heights are 20 / 24 / 28px.
+- Component text uses a shared 12 / 13 / 14 / 16 / 18px type scale. Checkbox and Radio labels, menu rows, Pagination and list items now use 14px instead of inheriting 16px or using 15px. Textarea text no longer falls back to the browser's 13.33px.
+- Plain cards render a `<div>` so nested links survive server rendering. A card with `link` renders a native anchor.
 - Active tabs use an indicator without changing label width. Selected card tabs keep their light text on hover and press.
 
 ### Accessibility
 
 - Checkbox, Radio, RadioButton, ClickableText and Upload are now keyboard accessible in Vue, React and Svelte, with ARIA roles and states and visible focus rings.
-- RadioGroup and RadioButtonGroup follow the WAI-ARIA radio group pattern: one tab stop, with Arrow keys, Home and End moving the selection.
-- Plain cards render a `<div>` so nested links survive server rendering. A card with `link` renders a native anchor.
+- RadioGroup and RadioButtonGroup follow the WAI-ARIA radio group pattern with one tab stop. Arrow keys, Home and End move the selection.
 - Form labels focus their control and associate validation errors with it. Select, tabs, menu triggers and scroll regions support keyboard navigation. Modal panels contain focus and restore it on dismissal.
 - Separate text and fill tokens improve contrast across the light, dark and glass themes.
 
@@ -28,27 +28,33 @@
 - Ignore obsolete async validation and suggestion results. Preserve IME composition, OTP autofill and form reset behavior. Repeated file selections now work and disabled uploads ignore drops.
 - Batch virtual row measurements per frame to avoid resize loops and keep chat at the newest message. Correct estimated row offsets and handle data replacement, empty lists and unmounts.
 - Measure input adornments when their width changes and honor solid ProgressButton fills in React and Svelte. Avoid stale image loads, duplicate menu actions and premature dismissal of a reopened fullscreen mask.
-- Show a reload action in a testground panel when its demo module fails to load. Other previews stay interactive.
-- Load the demo fonts and icon subset locally so the testground and docs can render without external font or icon requests.
-- Placeholder text in Input, Textarea and InputNumber uses `--text-placeholder`; the previous `--placeholder` variable was never defined, so placeholders rendered in full text color.
+- Placeholder text in Input, Textarea and InputNumber uses `--text-placeholder` to distinguish hints from entered text.
 - ClickableText hover and press colors reference defined tokens.
 - Dropdown menu danger and disabled items, disabled OTP characters and Masonry demo labels now show their intended colors, which the old base reset had overridden.
 - The RadioButtonGroup highlight stays aligned when button widths change after the first measurement, for example when a web font loads or the container resizes.
-- Vue Split with `round` and a string `height` such as `"4px"` now gets half-height corners like React and Svelte; a regex typo made the radius equal the full height.
+- Vue Split with `round` and a string `height` such as `"4px"` now gets half-height corners like React and Svelte. Previously the radius was equal to the full height.
 - Inline forms wrap fields onto new rows instead of squeezing them, and their labels size to their text. On screens 480px wide or narrower, form labels stack above their fields.
 - Pagination fits a full page window on phone-width screens, and ScrollArea never grows wider than its container.
 - Standalone radio buttons respect labels, zero values and disabled states. Segmented controls scroll long rows while keeping the selection highlight aligned.
 - Loading dots start immediately and keep moving across all three frameworks. Reduced motion turns off looping indicators and control transitions. Toasts no longer bounce past the edge of a narrow screen.
 
-### Design polish
+### Glass and visual design
 
 - Add directional highlights to glass surfaces. Keep compact controls blur-free and use opaque panels when the user requests less transparency or higher contrast.
-- Give Switch a light thumb, a distinct track in both color themes, right-to-left positioning and a larger touch target without changing the inline size.
+- Give Switch a translucent thumb and a distinct track in both color themes. The 42×24px track supports right-to-left layouts and a 44×44px touch target on coarse pointers.
 - Improve contrast for secondary and disabled text, placeholders, initials, badges, gradient text, step numbers and progress labels.
 - Strengthen selection outlines and focus rings on small controls. Loading indicators remain fully visible with reduced motion.
-- Refine Badge, Breadcrumb, Skeleton (now a shimmer, with a new `--a-skeleton-shine` token), InputNumber and Autocomplete to the AnyUI design language.
+- Align Badge, Breadcrumb, Skeleton, InputNumber and Autocomplete with the shared design tokens. Use `--a-skeleton-shine` to customize the Skeleton shimmer.
 - Move large Input, Kbd, Upload and Checkbox radii, shadows and focus states onto the shared tokens, add an Accordion header focus ring, and use the motion tokens for remaining hard-coded transitions.
 - Floating menu rows share one 36px row style across Select, DropdownMenu, PopupMenu, Autocomplete and ListMenu. Form labels and validation messages get consistent typography, and Switch, Upload and Pagination arrows share an `--a-disabled-opacity` token.
+
+### Documentation and tooling
+
+- Show a reload action in a testground panel when its demo module fails to load. Other previews stay interactive.
+- Load the demo fonts and icon subset locally so the testground and docs can render without external font or icon requests.
+- Keep preview labels readable while examples load. Preserve the component overview scroll position during interrupted navigation and resolve heading links in the active language.
+- Serve the bundled testground from the production preview. Keep the correct HTTP status on error pages.
+- Protect manually maintained React and Svelte components during scaffolding and generation. Verify the packed entrypoints, styles and declarations for all three frameworks.
 
 ## [0.5.2](https://github.com/any-design/anyui/compare/v0.5.1...v0.5.2) (2026-09-08)
 
