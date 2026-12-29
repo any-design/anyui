@@ -2,6 +2,7 @@ import React, {
   Fragment,
   createContext,
   forwardRef,
+  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
@@ -14,11 +15,24 @@ import React, {
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Icon as IconifyIcon } from '@iconify/react';
-import ValidateSchema from 'async-validator';
-import type { Rules } from 'async-validator';
+import { runTransition } from '../../svelte/src/internal/transition.js';
+import { attachOverlay } from '../../svelte/src/internal/overlay.js';
+import { createPopperController } from '../../svelte/src/internal/popper.js';
+import { connectFieldLabel, fieldAttrs, focusField } from '../../svelte/src/internal/fieldAttrs.js';
+import { createValidation, normalizeRules } from '../../svelte/src/internal/validation.js';
+
+import { sliderKeyValue, sliderValue } from '../../svelte/src/internal/slider.js';
+import { observeInputSlots } from '../../svelte/src/internal/inputSlots.js';
+import { followChat } from '../../svelte/src/internal/chat.js';
+import { virtualRange } from '../../svelte/src/internal/virtualRange.js';
+import { imageBackground, observeImage } from '../../svelte/src/internal/image.js';
+import { otpIndex, otpInput, otpKeydown, otpLength, otpPaste, otpValue, selectOtpCell } from '../../svelte/src/internal/otp.js';
+import { currentPage, pageCount, paginationPages, revealCurrent } from '../../svelte/src/internal/pagination.js';
+import { activateOnKey, moveRadioFocus, observeTableScroll, radioButtonPosition, radioTabStop, scrollOnKey } from '../../svelte/src/internal/a11y.js';
 
 import type {
   AChatMessage,
+  ACheckboxGroupItem,
   ACheckboxGroupItemConfig,
   AListMenuConfig,
   AListMenuDisplayItem,
@@ -29,7 +43,6 @@ import type {
   FormRuleItem,
   LoadingMaskShowOptions,
   MessageOptions,
-  PaginationMeta,
   PopMenuItem,
   QrCodeErrorCorrectionLevel,
   RawVirtualListItem,
@@ -41,6 +54,16 @@ import type {
   ToastType,
   VirtualListItem as VirtualListDataItem,
 } from './types';
+import { FormItemContext, useControlField, useFieldClear } from './formItemContext';
+import { positionListbox, revealOption } from '../../svelte/src/internal/listbox.js';
+import { selectKeydown, selectState } from '../../svelte/src/internal/select.js';
+import { Badge } from './components/Badge';
+import { Breadcrumb } from './components/Breadcrumb';
+import { InputNumber } from './components/InputNumber';
+import { Autocomplete } from './components/Autocomplete';
+import { Skeleton } from './components/Skeleton';
+
+export { Badge, Breadcrumb, InputNumber, Autocomplete, Skeleton };
 export * from './types';
 
 export type AnyUIReactProps = {
@@ -135,6 +158,7 @@ export const Button = forwardRef<HTMLDivElement, AnyUIReactProps>(function Butto
   },
   ref,
 ) {
+  const spacePressed = useRef(false);
   const hasContent = children !== undefined && children !== null;
   return (
     <div
@@ -169,11 +193,18 @@ export const Button = forwardRef<HTMLDivElement, AnyUIReactProps>(function Butto
         if (event.target !== event.currentTarget || event.defaultPrevented) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
+        if (event.key === ' ' && !event.repeat) spacePressed.current = !disabled && !loading;
         if (event.key === 'Enter' && !event.repeat && !disabled && !loading) event.currentTarget.click();
+      }}
+      onBlur={(event) => {
+        spacePressed.current = false;
+        rest.onBlur?.(event);
       }}
       onKeyUp={(event) => {
         onKeyUp?.(event);
-        if (event.target !== event.currentTarget || event.defaultPrevented || event.key !== ' ') return;
+        if (event.target !== event.currentTarget || event.key !== ' ' || !spacePressed.current) return;
+        spacePressed.current = false;
+        if (event.defaultPrevented) return;
         event.preventDefault();
         if (!disabled && !loading) event.currentTarget.click();
       }}
@@ -186,7 +217,7 @@ export const Button = forwardRef<HTMLDivElement, AnyUIReactProps>(function Butto
           </span>
         </span>
       ) : null}
-      <span className="a-button__inner" style={{ visibility: loading ? 'hidden' : 'visible' }}>
+      <span className="a-button__inner" style={{ opacity: loading ? 0 : 1 }}>
         {children}
       </span>
       {icon && iconPosition === 'trailing' && !loading ? <Icon icon={icon} /> : null}
@@ -194,16 +225,17 @@ export const Button = forwardRef<HTMLDivElement, AnyUIReactProps>(function Butto
   );
 });
 
-export const Card = forwardRef<HTMLAnchorElement, AnyUIReactProps>(function Card(
+export const Card = forwardRef<HTMLAnchorElement | HTMLDivElement, AnyUIReactProps>(function Card(
   { children, className, title = '', width = 240, clean = false, link = '', header, footer, ...rest },
   ref,
 ) {
+  const Root = link ? 'a' : 'div';
   const hasHeader = !!title || !!header;
   const hasFooter = !!footer;
   return (
-    <a
+    <Root
       {...pickDataAttrs(rest)}
-      ref={ref}
+      ref={ref as React.Ref<HTMLAnchorElement & HTMLDivElement>}
       className={cx('a-card', link && 'a-card--has-link', clean && 'a-card--clean', className)}
       href={link || undefined}
       style={{ width: formatStyleSize(width), ...rest.style }}
@@ -218,7 +250,7 @@ export const Card = forwardRef<HTMLAnchorElement, AnyUIReactProps>(function Card
         {children}
       </div>
       {hasFooter ? <div className="a-card-footer">{footer}</div> : null}
-    </a>
+    </Root>
   );
 });
 
@@ -231,7 +263,10 @@ export const ClickableText = forwardRef<HTMLSpanElement, AnyUIReactProps>(functi
       {...pickDataAttrs(rest)}
       ref={ref}
       className={cx('a-clickable-text', type && `a-clickable-text--${type}`, className)}
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(event) => activateOnKey(event.nativeEvent, () => onClick?.(event))}
     >
       {children}
     </span>
@@ -244,40 +279,67 @@ export const Checkbox = forwardRef<HTMLDivElement, AnyUIReactProps>(function Che
 ) {
   const [checked, setChecked] = useState(Boolean(checkedProp ?? modelValue));
   useEffect(() => setChecked(Boolean(checkedProp ?? modelValue)), [checkedProp, modelValue]);
+  const control = useControlField(rest, () => {
+    setChecked(false);
+    onUpdateModelValue?.(false);
+  }, Boolean(rest.grouped));
   const update = () => {
     const next = !checked;
     setChecked(next);
     onUpdateModelValue?.(next);
     onChange?.(next);
+    control.notifyChange();
   };
+  const content = label !== undefined && label !== null && label !== '' ? label : rest.children;
+  const hasLabel = content !== undefined && content !== null && content !== '';
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-checkbox', checked && 'a-checkbox--checked', className)} style={rest.style} onClick={update}>
+    <div
+      {...pickDataAttrs(rest)}
+      {...control.attributes}
+      ref={ref}
+      className={cx('a-checkbox', checked && 'a-checkbox--checked', hasLabel && 'a-checkbox--has-label', className)}
+      style={rest.style}
+      role="checkbox"
+      tabIndex={0}
+      aria-checked={checked}
+      onClick={update}
+      onKeyDown={(event) => activateOnKey(event.nativeEvent, update)}
+    >
       <div className="a-checkbox-checker">{checked ? <Icon className="a-checkbox-checker__icon" icon={checkIcon} /> : null}</div>
-      <div className="a-checkbox-label">{label}</div>
+      {hasLabel ? <div className="a-checkbox-label">{content}</div> : null}
     </div>
   );
 });
 
 export const CheckboxGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(function CheckboxGroup(
-  { className, items = [], modelValue = [], gap = 16, onUpdateModelValue, onChange, ...rest },
+  { className, items = [], modelValue, gap = 16, onUpdateModelValue, onChange, ...rest },
   ref,
 ) {
-  const values = new Set(modelValue);
-  const normalizedItems = items.map((item: ACheckboxGroupItemConfig) =>
+  const [selected, setSelected] = useState<Array<string | number>>(modelValue ?? []);
+  useEffect(() => setSelected(modelValue ?? []), [modelValue]);
+  const values = new Set(selected);
+  const control = useControlField(rest, () => {
+    setSelected([]);
+    onUpdateModelValue?.([]);
+  });
+  const normalizedItems: ACheckboxGroupItem[] = items.map((item: ACheckboxGroupItemConfig) =>
     typeof item === 'object' && item !== null ? item : { label: item, value: item },
   );
   const toggle = (value: string | number, checked: boolean) => {
     const next = new Set(values);
     checked ? next.add(value) : next.delete(value);
-    const nextValue = Array.from(next);
+    const nextValue = normalizedItems.filter((item) => next.has(item.value)).map((item) => item.value);
+    setSelected(nextValue);
     onUpdateModelValue?.(nextValue);
     onChange?.(nextValue);
+    control.notifyChange();
   };
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-checkbox-group', className)}>
+    <div {...pickDataAttrs(rest)} {...control.attributes} role="group" ref={ref} className={cx('a-checkbox-group', className)}>
       {normalizedItems.map((item, index: number) => (
         <Checkbox
-          key={String(item.value)}
+          grouped
+          key={typeof item.value + String(item.value)}
           label={item.label}
           modelValue={values.has(item.value)}
           style={index !== normalizedItems.length - 1 ? { marginRight: formatStyleSize(gap) } : undefined}
@@ -289,18 +351,23 @@ export const CheckboxGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(functio
 });
 
 export const Radio = forwardRef<HTMLDivElement, AnyUIReactProps>(function Radio(
-  { className, label = '', checked = false, onChange, ...rest },
+  { className, label = '', checked = false, tabIndex = 0, onChange, ...rest },
   ref,
 ) {
+  const select = () => !checked && onChange?.(!checked);
   return (
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
       className={cx('a-radio', checked && 'a-radio--checked', className)}
-      onClick={() => !checked && onChange?.(!checked)}
+      role="radio"
+      tabIndex={tabIndex}
+      aria-checked={checked}
+      onClick={select}
+      onKeyDown={(event) => activateOnKey(event.nativeEvent, select)}
     >
       <div className="a-radio-check">{checked ? <div className="a-radio-check__inner" /> : null}</div>
-      {label ? <div className="a-radio__label">{label}</div> : null}
+      {label !== '' && label != null ? <div className="a-radio__label">{label}</div> : null}
     </div>
   );
 });
@@ -310,33 +377,63 @@ export const RadioGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(function R
   ref,
 ) {
   const [selected, setSelected] = useState(modelValue);
+  const control = useControlField(rest, () => {
+    setSelected(undefined);
+    onUpdateModelValue?.(undefined);
+    onChange?.(undefined);
+  });
   useEffect(() => setSelected(modelValue), [modelValue]);
   const update = (value: string | number) => {
     setSelected(value);
     onUpdateModelValue?.(value);
     onChange?.(value);
+    control.notifyChange();
   };
+  // a radio group is a single tab stop; arrows move the selection
+  const tabStop = radioTabStop(
+    items.map((item: { value: string | number }) => item.value),
+    selected,
+  );
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-radio-group', className)}>
-      {items.map((item: { label: string; value: string | number }) => (
-        <Radio key={String(item.value)} label={item.label} checked={selected === item.value} onChange={() => update(item.value)} />
+    <div
+      {...pickDataAttrs(rest)}
+      ref={ref}
+      className={cx('a-radio-group', className)}
+      {...control.attributes}
+      role="radiogroup"
+      onKeyDown={(event) => moveRadioFocus(event.nativeEvent, event.currentTarget, '.a-radio')}
+    >
+      {items.map((item: { label: string; value: string | number }, index: number) => (
+        <Radio
+          key={typeof item.value + String(item.value)}
+          label={item.label}
+          checked={selected === item.value}
+          tabIndex={index === tabStop ? 0 : -1}
+          onChange={() => update(item.value)}
+        />
       ))}
     </div>
   );
 });
 
 export const RadioButton = forwardRef<HTMLDivElement, AnyUIReactProps>(function RadioButton(
-  { className, label, value, selected, onClick, ...rest },
+  { className, label, value, selected, modelValue, disabled = false, tabIndex = 0, onClick, ...rest },
   ref,
 ) {
+  const checked = typeof selected === 'boolean' ? selected : value != null && (selected ?? modelValue) === value;
   return (
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
-      className={cx('a-radio-button', selected === value && 'a-radio-button--selected', className)}
-      onClick={(event) => onClick?.(event, value)}
+      className={cx('a-radio-button', checked && 'a-radio-button--selected', disabled && 'a-radio-button--disabled', className)}
+      role="radio"
+      tabIndex={disabled ? -1 : tabIndex}
+      aria-checked={checked}
+      aria-disabled={disabled || undefined}
+      onClick={(event) => { if (!disabled) onClick?.(event, value); }}
+      onKeyDown={(event) => { if (!disabled) activateOnKey(event.nativeEvent, () => onClick?.(event, value)); }}
     >
-      {renderContent(label ?? rest.children)}
+      {renderContent(label ?? rest.children ?? value)}
     </div>
   );
 });
@@ -347,9 +444,12 @@ export const RadioButtonGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(func
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [selected, setSelected] = useState(modelValue);
+  const control = useControlField(rest, () => {
+    setSelected(undefined);
+    onUpdateModelValue?.(undefined);
+    onChange?.(undefined);
+  });
   const [bgBlockPosition, setBgBlockPosition] = useState<{ width: number; left: number } | undefined>();
-  const paddingValue =
-    size === 'small' ? (rest.round ? 4 : 3) : size === 'large' ? (rest.round ? 7 : 5) : rest.round ? 6 : 4;
   const setContainerRef = (node: HTMLDivElement | null) => {
     containerRef.current = node;
     if (typeof ref === 'function') ref(node);
@@ -363,29 +463,40 @@ export const RadioButtonGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(func
     const index = items.findIndex((item: { value: string | number }) => item.value === value);
     const container = containerRef.current;
     const button = container?.querySelectorAll<HTMLElement>('.a-radio-button')[index];
-    const containerRect = container?.getBoundingClientRect();
-    if (!button || !containerRect) return;
-    const buttonRect = button.getBoundingClientRect();
-    setBgBlockPosition({ width: buttonRect.width, left: buttonRect.left - containerRect.left - paddingValue });
+    setBgBlockPosition(radioButtonPosition(button));
   };
   useEffect(() => setSelected(modelValue), [modelValue]);
-  useEffect(() => updatePositionForValue(selected), [selected, items, rest.round, size]);
-  const update = (value: string | number, event?: React.MouseEvent<HTMLDivElement>) => {
+  useLayoutEffect(() => updatePositionForValue(selected), [selected, items, rest.round, size]);
+  // keep the highlight on the selected button when button widths change after
+  // the first measurement (web font swap, container resize)
+  const syncHighlightRef = useRef(() => {});
+  syncHighlightRef.current = () => {
+    if (typeof selected !== 'undefined' && selected !== null) updatePositionForValue(selected);
+  };
+  useEffect(() => {
+    const buttons = containerRef.current?.querySelector('.a-radio-button-group__buttons');
+    if (!buttons || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => syncHighlightRef.current());
+    observer.observe(buttons);
+    if (containerRef.current) observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, []);
+  const update = (value: string | number) => {
     setSelected(value);
-    if (event && containerRef.current) {
-      const buttonRect = event.currentTarget.getBoundingClientRect();
-      const containerRect = containerRef.current.getBoundingClientRect();
-      setBgBlockPosition({ width: buttonRect.width, left: buttonRect.left - containerRect.left - paddingValue });
-    }
     onUpdateModelValue?.(value);
     onChange?.(value);
+    control.notifyChange();
   };
+  // the segmented control is a single tab stop; arrows move the selection
+  const buttonTabStop = radioTabStop(
+    items.map((item: { value: string | number }) => item.value),
+    selected,
+  );
   const bgBlockStyle = bgBlockPosition
     ? { opacity: 1, transform: `translateX(${bgBlockPosition.left}px) scale(1)`, width: `${bgBlockPosition.width}px` }
     : { opacity: 0, transform: 'scale(0.4)' };
   return (
     <div
-      {...pickDataAttrs(rest)}
       ref={setContainerRef}
       className={cx(
         'a-radio-button-group',
@@ -395,17 +506,24 @@ export const RadioButtonGroup = forwardRef<HTMLDivElement, AnyUIReactProps>(func
         className,
       )}
     >
-      <div className="a-radio-button-group__bg" style={bgBlockStyle} />
-      <div className="a-radio-button-group__buttons">
-        {items.map((item: { label: string; value: string | number }) => (
+      <div
+        className="a-radio-button-group__buttons"
+        {...pickDataAttrs(rest)}
+        {...control.attributes}
+        role="radiogroup"
+        onKeyDown={(event) => moveRadioFocus(event.nativeEvent, event.currentTarget, '.a-radio-button')}
+      >
+        {items.map((item: { label: string; value: string | number }, index: number) => (
           <RadioButton
-            key={String(item.value)}
+            key={typeof item.value + String(item.value)}
             label={item.label}
             value={item.value}
             selected={selected}
-            onClick={(event: React.MouseEvent<HTMLDivElement>) => update(item.value, event)}
+            tabIndex={index === buttonTabStop ? 0 : -1}
+            onClick={() => update(item.value)}
           />
         ))}
+        <div className="a-radio-button-group__bg" aria-hidden="true" style={bgBlockStyle} />
       </div>
     </div>
   );
@@ -422,6 +540,7 @@ export const Input = forwardRef<HTMLInputElement, AnyUIReactProps>(function Inpu
     disabled = false,
     readonly = false,
     editable = true,
+    measureSlots = true,
     prefix,
     postfix,
     postButton,
@@ -434,45 +553,67 @@ export const Input = forwardRef<HTMLInputElement, AnyUIReactProps>(function Inpu
   },
   ref,
 ) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  const hasPrefix = Boolean(prefix);
+  const hasPostfix = Boolean(postfix && !postButton);
+  const hasButton = Boolean(postButton);
+  useLayoutEffect(
+    () => observeInputSlots(wrapper.current, measureSlots, size),
+    [measureSlots, size, hasPrefix, hasPostfix, hasButton],
+  );
   const [value, setValue] = useState(String(modelValue ?? ''));
   const formItem = useContext(FormItemContext);
   useEffect(() => setValue(String(modelValue ?? '')), [modelValue]);
-  useEffect(() => {
-    if (!formItem?.clearSignal) return;
+  useFieldClear(formItem?.clearSignal, () => {
     setValue('');
     onUpdateModelValue?.('');
     onChange?.('');
-  }, [formItem?.clearSignal]);
+  });
   return (
     <div
+      ref={wrapper}
       className={cx(
         'a-input',
+        size === 'small' && 'a-input--small',
         size === 'large' && 'a-input--large',
         round && 'a-input--round',
         borderless && 'a-input--borderless',
-        prefix && 'a-input--has-prefix',
-        postfix && 'a-input--has-postfix',
-        postButton && 'a-input--has-post-button',
+        hasPrefix && 'a-input--has-prefix',
+        hasPostfix && 'a-input--has-postfix',
+        hasButton && 'a-input--has-post-button',
         disabled && 'a-input--disabled',
         readonly && 'a-input--readonly',
         className,
       )}
       style={{ width: formatStyleSize(width), ...rest.style }}
     >
-      {prefix ? <div className="a-input__prefix">{prefix}</div> : null}
+      {prefix ? <div className="a-input__prefix" style={{ paddingLeft: rest.prefixPadding }}>{prefix}</div> : null}
       <input
+        {...pickDataAttrs(rest)}
+        {...fieldAttrs(formItem, rest)}
         ref={ref}
+        name={rest.name}
+        required={rest.required}
+        autoFocus={rest.autoFocus}
+        tabIndex={rest.tabIndex}
+        inputMode={rest.inputMode}
+        form={rest.form}
+        onFocus={rest.onFocus}
+        onKeyUp={rest.onKeyUp}
         className="a-input__inner"
+        style={{ paddingLeft: rest.leftPadding, paddingRight: rest.rightPadding }}
         value={value}
         disabled={disabled}
-        readOnly={readonly || !editable}
+        readOnly={readonly || rest.readOnly || !editable}
         placeholder={rest.placeholder}
         type={rest.type}
+        pattern={rest.pattern}
+        step={rest.step}
         max={rest.max}
         min={rest.min}
-        maxLength={rest.maxlength}
-        minLength={rest.minlength}
-        autoComplete={rest.autocomplete ?? 'off'}
+        maxLength={rest.maxLength ?? rest.maxlength}
+        minLength={rest.minLength ?? rest.minlength}
+        autoComplete={rest.autoComplete ?? rest.autocomplete ?? 'off'}
         onInput={(event) => {
           const next = event.currentTarget.value;
           setValue(next);
@@ -487,9 +628,14 @@ export const Input = forwardRef<HTMLInputElement, AnyUIReactProps>(function Inpu
           onBlur?.(event);
           formItem?.notifyBlur();
         }}
-        onKeyDown={(event) => event.key === 'Enter' && onSubmit?.(value)}
+        onKeyDown={(event) => {
+          rest.onKeyDown?.(event);
+          if (event.key === 'Enter' && !event.defaultPrevented && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+            onSubmit?.(event.currentTarget.value);
+          }
+        }}
       />
-      {postButton ? <div className="a-input__post-button">{postButton}</div> : postfix ? <div className="a-input__postfix">{postfix}</div> : null}
+      {postButton ? <div className="a-input__post-button">{postButton}</div> : postfix ? <div className="a-input__postfix" style={{ paddingRight: rest.postfixPadding }}>{postfix}</div> : null}
     </div>
   );
 });
@@ -501,12 +647,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, AnyUIReactProps>(functio
   const [value, setValue] = useState(String(modelValue ?? ''));
   const formItem = useContext(FormItemContext);
   useEffect(() => setValue(String(modelValue ?? '')), [modelValue]);
-  useEffect(() => {
-    if (!formItem?.clearSignal) return;
+  useFieldClear(formItem?.clearSignal, () => {
     setValue('');
     onUpdateModelValue?.('');
     onChange?.('');
-  }, [formItem?.clearSignal]);
+  });
   const isResizable = !rest.disableResizeCorner && Boolean(rest.resizable);
   return (
     <div
@@ -521,16 +666,28 @@ export const Textarea = forwardRef<HTMLTextAreaElement, AnyUIReactProps>(functio
     >
       {rest.before}
       <textarea
+        {...pickDataAttrs(rest)}
+        {...fieldAttrs(formItem, rest)}
         ref={ref}
+        name={rest.name}
+        required={rest.required}
+        autoFocus={rest.autoFocus}
+        tabIndex={rest.tabIndex}
+        inputMode={rest.inputMode}
+        form={rest.form}
+        onFocus={rest.onFocus}
+        onKeyUp={rest.onKeyUp}
         className="a-textarea__inner"
         value={value}
         placeholder={rest.placeholder}
         disabled={rest.disabled}
-        readOnly={rest.readonly}
-        maxLength={rest.maxlength}
-        minLength={rest.minlength}
-        autoComplete={rest.autocomplete ?? 'off'}
-        spellCheck={rest.spellcheck}
+        readOnly={rest.readonly || rest.readOnly}
+        rows={rest.rows}
+        cols={rest.cols}
+        maxLength={rest.maxLength ?? rest.maxlength}
+        minLength={rest.minLength ?? rest.minlength}
+        autoComplete={rest.autoComplete ?? rest.autocomplete ?? 'off'}
+        spellCheck={rest.spellCheck ?? rest.spellcheck}
         wrap={rest.wrap}
         onInput={(event) => {
           const next = event.currentTarget.value;
@@ -546,7 +703,12 @@ export const Textarea = forwardRef<HTMLTextAreaElement, AnyUIReactProps>(functio
           onBlur?.(event);
           formItem?.notifyBlur();
         }}
-        onKeyDown={(event) => event.key === 'Enter' && onSubmit?.(value)}
+        onKeyDown={(event) => {
+          rest.onKeyDown?.(event);
+          if (event.key === 'Enter' && !event.defaultPrevented && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+            onSubmit?.(event.currentTarget.value);
+          }
+        }}
       />
       {rest.after}
     </div>
@@ -569,158 +731,119 @@ export const Select = forwardRef<HTMLDivElement, AnyUIReactProps>(function Selec
   },
   ref,
 ) {
-  const [selectedValue, setSelectedValue] = useState(modelValue);
-  const [expanded, setExpanded] = useState(false);
+  const [value, setValue] = useState(modelValue);
+  const [active, move] = useState(-1);
   const formItem = useContext(FormItemContext);
+  const control = useRef<HTMLInputElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const dropdownId = useId();
-  useEffect(() => setSelectedValue(modelValue), [modelValue]);
-  useEffect(() => {
-    if (!formItem?.clearSignal) return;
-    const emptyValue = multiple ? [] : '';
-    setSelectedValue(emptyValue);
-    onUpdateModelValue?.(emptyValue);
-    onChange?.(emptyValue);
-  }, [formItem?.clearSignal]);
-  const selectedValues: Array<string | number> = Array.isArray(selectedValue) ? selectedValue : [];
-  const isItemSelected = (item: { text: string; value: string | number }) =>
-    multiple ? selectedValues.includes(item.value) : item.value === selectedValue;
-  // in multiple mode the selected options render as closable tags, so the
-  // input text stays empty; in single mode display the text, never the raw value
-  const selectedItems = multiple ? items.filter((item) => selectedValues.includes(item.value)) : [];
-  const displayText = multiple
-    ? ''
-    : (items.find((item) => item.value === selectedValue)?.text ?? '');
-  const displayPlaceholder = multiple && selectedItems.length ? '' : placeholder;
-  const removeValue = (value: string | number) => {
+  const label = rest['aria-label'] || placeholder || 'Select';
+  const state = selectState(items, value, multiple);
+  const expanded = !disabled && active >= 0 && active < items.length;
+  const last = state.chosen.at(-1);
+  useEffect(() => setValue(modelValue), [modelValue]);
+  useFieldClear(formItem?.clearSignal, () => {
+    const empty = multiple ? [] : '';
+    move(-1);
+    setValue(empty);
+    onUpdateModelValue?.(empty);
+    onChange?.(empty);
+  });
+  useLayoutEffect(() => {
+    if (popup.current) return positionListbox(popup.current);
+    if (!expanded) move(-1);
+  }, [expanded]);
+  useLayoutEffect(() => revealOption(popup.current, active), [active]);
+  const choose = (key: string | number) => {
     if (disabled) return;
-    const next = selectedValues.filter((selected) => selected !== value);
-    setSelectedValue(next);
+    const next = state.toggle(key);
+    setValue(next);
+    if (!multiple) move(-1);
+    control.current?.focus({ preventScroll: true });
     onUpdateModelValue?.(next);
     onChange?.(next);
     formItem?.notifyChange();
   };
-  const selectItem = (item: { text: string; value: string | number }) => {
-    if (disabled) return;
-    if (multiple) {
-      const next = selectedValues.includes(item.value)
-        ? selectedValues.filter((value) => value !== item.value)
-        : [...selectedValues, item.value];
-      setSelectedValue(next);
-      onUpdateModelValue?.(next);
-      onChange?.(next);
-      formItem?.notifyChange();
-      // keep the dropdown open in multi-select mode
-      return;
-    }
-    setSelectedValue(item.value);
-    onUpdateModelValue?.(item.value);
-    onChange?.(item.value);
-    formItem?.notifyChange();
-    setExpanded(false);
-  };
   return (
-    <div ref={ref} className={cx('a-select__wrapper', rest.round && 'a-select__wrapper--round', className)} style={{ width: formatStyleSize(rest.width ?? '100%') }}>
-      <div
-        className={cx('a-select', rest.size === 'large' && 'a-select--large')}
-        role="combobox"
-        aria-controls={dropdownId}
-        aria-expanded={expanded}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : 0}
-        onClick={() => !disabled && setExpanded((value) => !value)}
-        onKeyDown={(event) => {
-          if ((event.key === 'Enter' || event.key === ' ') && !disabled) {
-            event.preventDefault();
-            setExpanded((value) => !value);
-          }
-        }}
-      >
-        <div className={cx('a-input', 'a-select__inner', rest.size === 'large' && 'a-input--large', rest.round && 'a-input--round', disabled && 'a-input--disabled', 'a-input--has-postfix')}>
-          <input
-            className="a-input__inner"
-            value={displayText}
-            placeholder={displayPlaceholder}
-            disabled={disabled}
-            readOnly
-            autoComplete="off"
-            onBlur={(event) => {
-              onBlur?.(event);
-              formItem?.notifyBlur();
-            }}
-          />
-          <div className="a-input__postfix">
-            <Icon className={cx('a-select__icon', expanded && 'a-select__icon--expanded')} icon={expandIcon} />
-          </div>
+    <div ref={ref} className={cx('a-select__wrapper', rest.round && 'a-select__wrapper--round', className)}
+      style={{ width: formatStyleSize(rest.width ?? '100%'), ...rest.style }}>
+      <div className={cx('a-input a-select__inner a-input--has-postfix',
+        rest.size === 'small' && 'a-input--small', rest.size === 'large' && 'a-input--large',
+        rest.round && 'a-input--round', disabled && 'a-input--disabled')}>
+        <input
+          {...pickDataAttrs(rest)}
+          ref={control}
+          {...fieldAttrs(formItem, rest, multiple && state.chosen.length ? dropdownId + '-tags' : undefined)}
+          className="a-select a-input__inner"
+          role="combobox"
+          readOnly
+          autoComplete="off"
+          value={state.text}
+          placeholder={multiple && state.chosen.length ? '' : placeholder}
+          disabled={disabled}
+          aria-label={label}
+          aria-expanded={expanded}
+          aria-controls={expanded ? dropdownId : undefined}
+          aria-activedescendant={expanded ? dropdownId + '-' + active : undefined}
+          onClick={() => move(expanded ? -1 : items.length ? Math.max(0, state.first) : -1)}
+          onKeyDown={(event) => selectKeydown(event.nativeEvent, active, items.length, state.first,
+            move, (index) => choose(items[index].value), multiple && last ? () => choose(last.value) : undefined)}
+          onBlur={(event) => {
+            move(-1);
+            onBlur?.(event);
+            formItem?.notifyBlur();
+          }}
+        />
+        <div className="a-input__postfix">
+          <Icon className={cx('a-select__icon', expanded && 'a-select__icon--expanded')} icon={expandIcon} />
         </div>
-        {multiple && selectedItems.length ? (
-          <div className="a-select__tags">
-            {selectedItems.map((item) => (
-              <span key={String(item.value)} className="a-select__tag">
+        {multiple && state.chosen.length ? (
+          <div className="a-select__tags" id={dropdownId + '-tags'}>
+            {state.chosen.map((item) => (
+              <span key={typeof item.value + ':' + item.value} className="a-select__tag">
                 <span className="a-select__tag-text">{item.text}</span>
-                <span
-                  className="a-select__tag-close"
-                  role="button"
-                  aria-label={'Remove ' + item.text}
-                  onClick={(event) => {
-                    // remove the value without toggling the dropdown
-                    event.stopPropagation();
-                    removeValue(item.value);
-                  }}
-                >
+                <button type="button" tabIndex={-1} disabled={disabled} className="a-select__tag-close"
+                  aria-label={'Remove ' + item.text} onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(item.value)}>
                   <Icon icon="ic:round-close" />
-                </span>
+                </button>
               </span>
             ))}
           </div>
         ) : null}
       </div>
-      {expanded && !disabled ? (
-        <div className="a-select-dropdown__wrapper" style={{ marginTop: '8px' }}>
-          <div id={dropdownId} className="a-select-dropdown" role="listbox" aria-multiselectable={multiple || undefined}>
-            {items.map((item) => (
-              <div
-                key={String(item.value)}
-                className={cx('a-select-dropdown__item', isItemSelected(item) && 'a-select-dropdown__item--selected')}
-                role="option"
-                aria-selected={isItemSelected(item)}
-                tabIndex={0}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectItem(item)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    selectItem(item);
-                  }
-                }}
-              >
+      {expanded && (
+        <div ref={popup} id={dropdownId} className="a-select-dropdown__wrapper" role="listbox" tabIndex={-1}
+          aria-label={label} aria-multiselectable={multiple || undefined} onMouseDown={(event) => event.preventDefault()}>
+          <div className="a-select-dropdown">
+            {items.map((item: ASelectItems[number], index: number) => (
+              <div key={typeof item.value + ':' + item.value} id={dropdownId + '-' + index}
+                className={cx('a-select-dropdown__item', state.selected.has(item.value) && 'a-select-dropdown__item--selected',
+                  active === index && 'a-select-dropdown__item--active')}
+                role="option" tabIndex={-1} aria-selected={state.selected.has(item.value)}
+                onClick={() => choose(item.value)}>
                 <span className="a-select-dropdown__item-text">{item.text}</span>
-                {multiple && isItemSelected(item) ? (
-                  <Icon className="a-select-dropdown__item-check" icon="ic:round-check" />
-                ) : null}
+                {multiple && state.selected.has(item.value) && <Icon className="a-select-dropdown__item-check" icon="ic:round-check" />}
               </div>
             ))}
           </div>
         </div>
-      ) : null}
+      )}
     </div>
   );
 });
-
-// Vue applies the custom tag color at 0.2 alpha unless it is a css variable.
-const tagBackgroundColor = (value: string) =>
-  value.startsWith('var') ? value : `color-mix(in srgb, ${value} 20%, transparent)`;
 
 export const Tag = forwardRef<HTMLDivElement, AnyUIReactProps>(function Tag(
   { children, className, round = false, size = 'default', color = '', bgColor = '', ...rest },
   ref,
 ) {
-  const backgroundBase = bgColor || color;
+  const backgroundColor = bgColor || (color ? `color-mix(in srgb, ${color} 12%, transparent)` : undefined);
   return (
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
       className={cx('a-tag', round && 'a-tag--round', size && `a-tag--${size}`, (color || bgColor) && 'a-tag--custom-color', className)}
-      style={{ backgroundColor: backgroundBase ? tagBackgroundColor(backgroundBase) : undefined, color: color || undefined, ...rest.style }}
+      style={{ backgroundColor, color: color || undefined, ...rest.style }}
     >
       {children}
     </div>
@@ -728,7 +851,7 @@ export const Tag = forwardRef<HTMLDivElement, AnyUIReactProps>(function Tag(
 });
 
 export const GradientText = forwardRef<HTMLSpanElement, AnyUIReactProps>(function GradientText(
-  { children, className, gradient = '', reverseGradient = false, size = '', primaryColor = 'var(--primary)', secondaryColor = 'var(--secondary)', splitPercent = 30, glow = false, ...rest },
+  { children, className, gradient = '', reverseGradient = false, size = '', primaryColor = 'var(--a-primary-text, var(--primary))', secondaryColor = 'var(--a-secondary-text, var(--secondary))', splitPercent = 30, glow = false, ...rest },
   ref,
 ) {
   const background =
@@ -752,7 +875,7 @@ const getNameInitials = (value?: string) => {
 };
 
 export const Avatar = forwardRef<HTMLImageElement, AnyUIReactProps>(function Avatar(
-  { className, src, alt = '', size = 'medium', width, round = false, name = '', fallback, onError, ...rest },
+  { className, src, alt, size = 'medium', width, round = false, name = '', fallback, onError, ...rest },
   ref,
 ) {
   const [failed, setFailed] = useState(false);
@@ -775,7 +898,7 @@ export const Avatar = forwardRef<HTMLImageElement, AnyUIReactProps>(function Ava
         {initials}
       </span>
     ) : null);
-  const showImage = Boolean(src) && (!failed || !fallbackNode);
+  const showImage = Boolean(src) && !failed;
   return (
     <div className={cx('a-avatar', className)} style={{ width: avatarWidth, height: avatarWidth, borderRadius: round ? '50%' : '8px', overflow: 'hidden', ...rest.style }}>
       {showImage ? (
@@ -783,7 +906,7 @@ export const Avatar = forwardRef<HTMLImageElement, AnyUIReactProps>(function Ava
           {...pickDataAttrs(rest)}
           ref={ref}
           src={src}
-          alt={alt}
+          alt={alt ?? name ?? ''}
           loading="lazy"
           onError={(event) => {
             setFailed(true);
@@ -798,15 +921,25 @@ export const Avatar = forwardRef<HTMLImageElement, AnyUIReactProps>(function Ava
 });
 
 export const Image = forwardRef<HTMLDivElement, AnyUIReactProps>(function Image(
-  { className, src, width = '100%', height = '100%', size = 'cover', position = 'center', repeat = 'no-repeat', loading, error, ...rest },
+  { className, src, alt, width = '100%', height = '100%', size = 'cover', position = 'center',
+    repeat = 'no-repeat', loading, error, threshold = 0.2, ...rest },
   ref,
 ) {
+  const container = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => container.current as HTMLDivElement);
+  const [loaded, setLoaded] = useState<boolean>();
+  useLayoutEffect(() => {
+    setLoaded(undefined);
+    return observeImage(container.current, src, threshold, setLoaded);
+  }, [src, threshold]);
   return (
-    <div ref={ref} className={cx('a-image', className)} data-src={src} style={{ width: formatStyleSize(width), height: formatStyleSize(height), ...rest.style }}>
-      {loading ? (
+    <div {...pickDataAttrs(rest)} ref={container} className={cx('a-image', className)} data-src={src}
+      style={{ width: formatStyleSize(width), height: formatStyleSize(height), ...rest.style }}>
+      {loaded && src ? (
+        <div className="a-image__pic" role={alt ? 'img' : undefined} aria-label={alt || undefined}
+          style={{ backgroundImage: imageBackground(src), backgroundSize: size, backgroundPosition: position, backgroundRepeat: repeat }} />
+      ) : src && loaded === undefined ? (
         <div className="a-image__loading">{loading}</div>
-      ) : src ? (
-        <div className="a-image__pic" style={{ backgroundImage: `url(${src})`, backgroundSize: size, backgroundPosition: position, backgroundRepeat: repeat }} />
       ) : (
         <div className="a-image__error">{error}</div>
       )}
@@ -897,12 +1030,12 @@ export const Collapse = forwardRef<HTMLDivElement, AnyUIReactProps>(function Col
     } else {
       // pin the current size so the transition has an explicit starting point
       setSizeStyle(measure(true));
-      raf = requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
           setSizeStyle(undefined);
           setCollapsed(true);
-        }),
-      );
+        });
+      });
       renderTimeout = window.setTimeout(
         () => setRendered(false),
         COLLAPSE_TRANSITION_DURATION + renderWaitTime,
@@ -919,6 +1052,7 @@ export const Collapse = forwardRef<HTMLDivElement, AnyUIReactProps>(function Col
     <div
       {...pickDataAttrs(rest)}
       ref={setElementRef}
+      inert={!visible}
       className={cx('a-collapse', collapsed && `a-collapse--collapsed-${direction}`, className)}
       style={{ ...sizeStyle, ...rest.style }}
     >
@@ -946,6 +1080,25 @@ export const Float = forwardRef<HTMLDivElement, AnyUIReactProps>(function Float(
   );
 });
 
+function useOverlay(
+  ref: React.ForwardedRef<HTMLDivElement>,
+  rendered: boolean,
+  active: boolean,
+  portal: boolean,
+  options: Parameters<typeof attachOverlay>[1],
+) {
+  const root = useRef<HTMLDivElement>(null);
+  const close = useRef(options.close);
+  const { modal, order, lock, target } = options;
+  useImperativeHandle(ref, () => root.current!, [rendered, portal]);
+  useLayoutEffect(() => { close.current = options.close; });
+  useLayoutEffect(() => {
+    if (!active || !rendered || !root.current) return;
+    return attachOverlay(root.current, { modal, order, lock, target, close: () => close.current() });
+  }, [rendered, active, portal, modal, order, lock, target]);
+  return root;
+}
+
 export const Drawer = forwardRef<HTMLDivElement, AnyUIReactProps>(function Drawer(
   {
     children,
@@ -961,6 +1114,8 @@ export const Drawer = forwardRef<HTMLDivElement, AnyUIReactProps>(function Drawe
     zIndex = 100,
     maskZIndex,
     lockScroll = true,
+    lockTarget,
+    glassOpacity = 1,
     transitionName,
     onUpdateModelValue,
     ...rest
@@ -968,14 +1123,22 @@ export const Drawer = forwardRef<HTMLDivElement, AnyUIReactProps>(function Drawe
   ref,
 ) {
   const [rendered, transitionClass] = useVueTransition(transitionName || 'a-drawer', modelValue, 240);
-  useEffect(() => {
-    if (!modelValue || !lockScroll) return undefined;
-    lockBodyScroll();
-    return () => unlockBodyScroll();
-  }, [modelValue, lockScroll]);
+  const wrapper = useOverlay(ref, rendered, modelValue, appendToBody, {
+    modal: withMask, order: zIndex, lock: lockScroll, target: lockTarget,
+    close: () => onUpdateModelValue?.(false),
+  });
+  const opacity = Math.max(0, Math.min(1, Number(glassOpacity)));
+  const backgroundColor = opacity < 1
+    ? `color-mix(in srgb, var(--a-surface, var(--bg)) ${opacity * 100}%, transparent)`
+    : undefined;
   const node = rendered ? (
     <div
-      ref={ref}
+      ref={wrapper}
+      aria-label="Drawer"
+      {...pickDataAttrs(rest)}
+      aria-modal={withMask || undefined}
+      tabIndex={-1}
+      inert={!modelValue}
       className={cx('a-drawer', `a-drawer--${position}`, transitionClass, drawerClass, className)}
       role="dialog"
       onClick={(event) => event.stopPropagation()}
@@ -989,7 +1152,7 @@ export const Drawer = forwardRef<HTMLDivElement, AnyUIReactProps>(function Drawe
       ) : null}
       <div
         className={cx('a-drawer__body', appendToBody && 'a-drawer__body--outside', bodyClass)}
-        style={{ width: formatStyleSize(width), zIndex, ...rest.style }}
+        style={{ width: formatStyleSize(width), zIndex, backgroundColor, ...rest.style }}
       >
         {children}
       </div>
@@ -1053,24 +1216,31 @@ export const Switch = forwardRef<HTMLSpanElement, AnyUIReactProps>(function Swit
 ) {
   const [checked, setChecked] = useState(Boolean(modelValue));
   useEffect(() => setChecked(Boolean(modelValue)), [modelValue]);
+  const control = useControlField(rest, () => {
+    setChecked(false);
+    onUpdateModelValue?.(false);
+  });
   const update = () => {
     if (disabled) return;
     const next = !checked;
     setChecked(next);
     onUpdateModelValue?.(next);
     onChange?.(next);
+    control.notifyChange();
   };
   const handleKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      update();
+      if (!event.repeat) update();
     }
   };
   return (
     <span
       {...pickDataAttrs(rest)}
+      {...control.attributes}
       ref={ref}
       role="switch"
+      dir={rest.dir}
       tabIndex={disabled ? -1 : 0}
       aria-checked={checked}
       aria-disabled={disabled}
@@ -1092,93 +1262,21 @@ type FormContextValue = {
   clearField?: (field: string) => Promise<void>;
 };
 
-type FormItemContextValue = {
-  field?: string;
-  clearSignal: number;
-  notifyChange: () => void;
-  notifyBlur: () => void;
-};
-
 const FormContext = createContext<FormContextValue>({});
-const FormItemContext = createContext<FormItemContextValue | undefined>(undefined);
 const ListViewContext = createContext<{ type?: string; itemHeight?: string | number }>({});
 
 export const Form = forwardRef<any, AnyUIReactProps>(function Form({ children, className, modelValue, rules, layout = 'default', labelWidth = '20%', ...rest }, ref) {
   const [validation, setValidation] = useState<Record<string, { isValid: boolean; message: string }>>({});
   const [clearSignals, setClearSignals] = useState<Record<string, number>>({});
   const [clearAllSignal, setClearAllSignal] = useState(0);
-  const normalizedRules = useMemo(() => {
-    const result: Record<string, FormRuleItem[]> = {};
-    Object.entries(rules ?? {}).forEach(([field, fieldRules]) => {
-      result[field] = (Array.isArray(fieldRules) ? fieldRules : [fieldRules]).map((rule) =>
-        rule.triggerType ? rule : { ...rule, triggerType: 'change' },
-      );
-    });
-    return result;
-  }, [rules]);
-  const markFieldsValid = (field?: string) => {
-    const fields = field ? [field] : Object.keys(normalizedRules);
-    setValidation((current) => {
-      const next = { ...current };
-      fields.forEach((item) => {
-        next[item] = { isValid: true, message: '' };
-      });
-      return next;
-    });
-  };
-  const markErrors = (errors: Array<{ field?: string; message?: string }> = []) => {
-    setValidation((current) => {
-      const next = { ...current };
-      errors.forEach((error) => {
-        if (!error.field) return;
-        next[error.field] = { isValid: false, message: error.message || error.field + ' is invalid' };
-      });
-      return next;
-    });
-  };
-  const validate = async () => {
-    if (!normalizedRules || !Object.keys(normalizedRules).length) {
-      console.warn('[AnyUI][Form] Form has no rules.');
-      return true;
-    }
-    if (!modelValue) {
-      throw new Error('Invalid form values.');
-    }
-    const validator = new ValidateSchema(normalizedRules as Rules);
-    try {
-      await validator.validate(modelValue);
-      markFieldsValid();
-      return true;
-    } catch (error: any) {
-      markErrors(error?.errors);
-      return false;
-    }
-  };
-  const validateField = async (field: string) => {
-    if (!normalizedRules || !Object.keys(normalizedRules).length) {
-      console.warn('[AnyUI][Form] Form has no rules.');
-      return true;
-    }
-    if (!modelValue) {
-      throw new Error('Invalid form values.');
-    }
-    const rule = normalizedRules[field];
-    if (!rule) {
-      console.warn('[AnyUI][Form] Form has no rule for validating field ' + field + '.');
-      return true;
-    }
-    const validator = new ValidateSchema({ [field]: rule } as Rules);
-    try {
-      await validator.validate(modelValue);
-      markFieldsValid(field);
-      return true;
-    } catch (error: any) {
-      markErrors(error?.errors);
-      return false;
-    }
-  };
+  const normalizedRules = useMemo(() => normalizeRules(rules), [rules]);
+  const [validator] = useState(() => createValidation((updates) => {
+    setValidation((current) => ({ ...current, ...updates }));
+  }));
+  const validate = () => validator.validate(modelValue, normalizedRules);
+  const validateField = (field: string) => validator.validate(modelValue, normalizedRules, field);
   const clearValidation = async (field?: string) => {
-    markFieldsValid(field);
+    validator.clear(normalizedRules, field);
   };
   const clearField = async (field: string) => {
     setClearSignals((current) => ({ ...current, [field]: (current[field] ?? 0) + 1 }));
@@ -1207,32 +1305,47 @@ export const Form = forwardRef<any, AnyUIReactProps>(function Form({ children, c
 export const FormItem = forwardRef<HTMLDivElement, AnyUIReactProps>(function FormItem({ children, className, label = '', field, prop, isValid = true, invalid = false, invalidMessage = '', ...rest }, ref) {
   const form = useContext(FormContext);
   const fieldName = prop ?? field;
+  const id = 'a-field-' + useId();
+  const labelId = label ? id + '-label' : undefined;
+  const labelRef = useRef<HTMLLabelElement>(null);
+  const inputId = rest.htmlFor || rest.for || undefined;
+  useLayoutEffect(() => connectFieldLabel(labelRef.current, id, inputId), [labelId, id, inputId]);
   const formValidation = fieldName ? form.validation?.[fieldName] : undefined;
   const valid = Boolean(isValid) && !invalid && (formValidation?.isValid !== false);
   const message = invalidMessage || formValidation?.message || '';
   const itemRules = fieldName ? form.rules?.[fieldName] : undefined;
+  const [validationRequest, setValidationRequest] = useState(0);
+  const handledRequest = useRef(0);
+  useLayoutEffect(() => {
+    if (validationRequest === handledRequest.current) return;
+    handledRequest.current = validationRequest;
+    if (fieldName) void form.validateField?.(fieldName);
+  }, [validationRequest, fieldName, form.validateField]);
   const notifyChange = () => {
-    if (fieldName && itemRules?.some((item) => item.triggerType === 'change')) window.setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item) => item.triggerType === 'change')) setValidationRequest((request) => request + 1);
   };
   const notifyBlur = () => {
-    if (fieldName && itemRules?.some((item) => item.triggerType === 'blur')) window.setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item) => item.triggerType === 'blur')) setValidationRequest((request) => request + 1);
   };
   const clearSignal = (fieldName ? form.clearSignals?.[fieldName] ?? 0 : 0) + (form.clearAllSignal ?? 0);
   return (
-    <FormItemContext.Provider value={{ field: fieldName, clearSignal, notifyChange, notifyBlur }}>
+    <FormItemContext.Provider value={{
+      field: fieldName, clearSignal, notifyChange, notifyBlur,
+      labelId, errorId: valid ? undefined : id + '-error',
+    }}>
       <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-form-item', !valid && 'a-form-item--invalid', className)} data-field={fieldName || undefined}>
         <div className="a-form-item-inner">
           {label ? (
-            <div className="a-form-item-inner__label" style={{ width: formatStyleSize(form.labelWidth) }}>
+            <label ref={labelRef} id={labelId} htmlFor={inputId} onClick={focusField} className="a-form-item-inner__label" style={{ width: formatStyleSize(form.labelWidth) }}>
               <span>{label}</span>
-            </div>
+            </label>
           ) : null}
           <div className="a-form-item-inner__content">{children}</div>
         </div>
         {!valid ? (
           <div className="a-form-item-invalid">
             {label ? <div className="a-form-item-invalid__placeholder" style={{ width: formatStyleSize(form.labelWidth) }} /> : null}
-            <div className="a-form-item-invalid__msg">{message}</div>
+            <div id={id + '-error'} role="alert" className="a-form-item-invalid__msg">{message}</div>
           </div>
         ) : null}
       </div>
@@ -1382,7 +1495,7 @@ export const GridCol = forwardRef<HTMLDivElement, AnyUIReactProps>(function Grid
 
 const normalizeMenu = (menu?: AListMenuConfig): AListMenuDisplayItem[] => {
   const toItem = (item: AListMenuItemConfig): AListMenuDisplayItem =>
-    typeof item === 'string' ? { type: 'item', label: item, value: item } : { type: 'item', ...item };
+    typeof item === 'string' ? { type: 'item', label: item, value: item } : { type: 'item', ...item, value: item.value ?? item.label };
   if (!menu) return [];
   if (Array.isArray(menu)) return menu.map(toItem);
   return Object.entries(menu).flatMap(([label, list]) => [
@@ -1391,32 +1504,54 @@ const normalizeMenu = (menu?: AListMenuConfig): AListMenuDisplayItem[] => {
   ]);
 };
 
-export const ListMenu = forwardRef<HTMLDivElement, AnyUIReactProps>(function ListMenu({ className, menu, modelValue, onUpdateModelValue, ...rest }, ref) {
+type ListMenuItemProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'value'> & {
+  text?: string;
+  value?: string | number;
+  selected?: string | number;
+};
+
+export const ListMenuItem = forwardRef<HTMLButtonElement, ListMenuItemProps>(function ListMenuItem(
+  { className, text, value, selected, children, ...attrs },
+  ref,
+) {
+  const current = selected != null && selected === value;
+  return (
+    <button
+      {...attrs}
+      ref={ref}
+      type="button"
+      aria-current={current || undefined}
+      className={cx('a-list-menu__item', current && 'a-list-menu__item--selected', className)}
+    >
+      {children ?? text}
+    </button>
+  );
+});
+
+export const ListMenu = forwardRef<HTMLDivElement, AnyUIReactProps>(function ListMenu({ className, menu, modelValue, onUpdateModelValue, selectedVariant = 'soft', onChange, ...rest }, ref) {
   const [selected, setSelected] = useState(modelValue);
   useEffect(() => setSelected(modelValue), [modelValue]);
   const update = (value?: string | number) => {
     setSelected(value);
     onUpdateModelValue?.(value);
+    onChange?.(value);
   };
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-list-menu', className)}>
+    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-list-menu', `a-list-menu--selected-${selectedVariant}`, className)}>
       {normalizeMenu(menu).map((item, index) =>
         item.type === 'split' && item.label ? (
           <div key={`split-${index}`} className="a-list-menu__split">
             <span>{item.label}</span>
           </div>
         ) : (
-          <div
+          <ListMenuItem
             key={item.value ?? item.label}
-            className={cx(
-              'a-list-menu__item',
-              item.className,
-              selected === item.value && 'a-list-menu__item--selected',
-            )}
+            className={item.className}
+            selected={selected}
+            value={item.value}
+            text={item.label}
             onClick={() => update(item.value)}
-          >
-            {item.label}
-          </div>
+          />
         ),
       )}
     </div>
@@ -1438,16 +1573,17 @@ export const ListViewItem = forwardRef<HTMLDivElement, AnyUIReactProps>(function
   const itemStyleType = type || listView.type || 'borderless';
   const height = itemHeight ?? listView.itemHeight;
   const hasLabel = !!label;
+  const labelId = 'a-list-row-' + useId();
   return (
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
       className={cx('a-list-view-item', itemStyleType && `a-list-view-item--${itemStyleType}`, hasLabel && 'a-list-view-item--has-label', selected && 'a-list-view-item--selected', className)}
       style={{ height: formatStyleSize(height), ...rest.style }}
-      onClick={onClick}
     >
-      {hasLabel ? <span className="a-list-view-item__label">{label}</span> : null}
-      {hasLabel ? <div className="a-list-view-item__content">{children}</div> : children}
+      {onClick ? <button type="button" className="a-list-view-item__action" aria-labelledby={labelId} onClick={onClick} /> : null}
+      {hasLabel ? <span id={labelId} className="a-list-view-item__label">{label}</span> : null}
+      {hasLabel || onClick ? <div id={hasLabel ? undefined : labelId} className="a-list-view-item__content">{children}</div> : children}
     </div>
   );
 });
@@ -1470,16 +1606,28 @@ export const VirtualList = forwardRef<any, AnyUIReactProps>(function VirtualList
   const [containerHeight, setContainerHeight] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [heightMap, setHeightMap] = useState<Record<string, number>>({});
+  useLayoutEffect(() => {
+    setHeightMap((previous) => {
+      const measured = Object.keys(previous);
+      if (!measured.length) return previous;
+      const ids = new Set(items.map((item: { id: string }) => String(item.id)));
+      if (measured.every((id) => ids.has(id))) return previous;
+      const kept: Record<string, number> = Object.create(null);
+      for (const id of measured) if (ids.has(id)) kept[id] = previous[id];
+      return kept;
+    });
+  }, [items]);
   const fallbackHeight = useMemo(() => {
-    if (typeof estimatedItemHeight === 'number' && estimatedItemHeight > 0) return estimatedItemHeight;
-    const knownHeights = Object.values(heightMap).filter((value) => value > 0);
-    return knownHeights.length ? Math.min(...knownHeights) : 64;
+    if (Number.isFinite(estimatedItemHeight) && estimatedItemHeight > 0) return estimatedItemHeight;
+    let min = Infinity;
+    for (const height of Object.values(heightMap)) if (height > 0 && height < min) min = height;
+    return Number.isFinite(min) ? min : 64;
   }, [estimatedItemHeight, heightMap]);
-  const itemHeights = useMemo(
+  const itemHeights = useMemo<number[]>(
     () =>
       items.map((item: any) => {
-        if (item.id && heightMap[item.id]) return heightMap[item.id];
-        if (typeof item.height === 'number' && isFinite(item.height)) return item.height;
+        if (Object.hasOwn(heightMap, item.id) && heightMap[item.id] > 0) return heightMap[item.id];
+        if (typeof item.height === 'number' && Number.isFinite(item.height) && item.height >= 0) return item.height;
         return fallbackHeight;
       }),
     [items, heightMap, fallbackHeight],
@@ -1490,16 +1638,10 @@ export const VirtualList = forwardRef<any, AnyUIReactProps>(function VirtualList
     return prefix;
   }, [itemHeights]);
   const totalHeight = prefixHeights[prefixHeights.length - 1] ?? 0;
-  const visibleRange = useMemo(() => {
-    if (!items.length) return { start: 0, end: 0 };
-    const top = Math.max(0, scrollTop - buffer);
-    const bottom = scrollTop + containerHeight + buffer;
-    let start = 0;
-    while (start < items.length - 1 && prefixHeights[start + 1] < top) start += 1;
-    let end = start + 1;
-    while (end < items.length && prefixHeights[end] <= bottom) end += 1;
-    return { start, end: Math.min(items.length, end + 1) };
-  }, [items.length, scrollTop, containerHeight, buffer, prefixHeights]);
+  const visibleRange = useMemo(
+    () => virtualRange(prefixHeights, scrollTop, containerHeight, buffer),
+    [prefixHeights, scrollTop, containerHeight, buffer],
+  );
   const displayItems = useMemo(
     () =>
       items.slice(visibleRange.start, visibleRange.end).map((item: any, index: number) => {
@@ -1514,49 +1656,48 @@ export const VirtualList = forwardRef<any, AnyUIReactProps>(function VirtualList
     [items, visibleRange, itemHeights, prefixHeights],
   );
   const firstItemTop = prefixHeights[visibleRange.start] ?? 0;
-  const setItemRef = (id: string) => (node: HTMLDivElement | null) => {
-    const current = itemNodesRef.current.get(id);
-    if (current && resizeObserverRef.current) resizeObserverRef.current.unobserve(current);
-    if (!node) {
-      itemNodesRef.current.delete(id);
-      return;
-    }
+  const setItemRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const id = node.dataset.id!;
     itemNodesRef.current.set(id, node);
-    resizeObserverRef.current?.observe(node);
-    const measuredHeight = node.getBoundingClientRect().height;
-    if (isFinite(measuredHeight) && measuredHeight > 0) {
-      setHeightMap((currentMap) =>
-        Math.floor(currentMap[id] ?? 0) === Math.floor(measuredHeight) ? currentMap : { ...currentMap, [id]: measuredHeight },
-      );
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserverRef.current?.observe(node);
+    } else {
+      const height = node.getBoundingClientRect().height;
+      if (height > 0) setHeightMap((previous) => ({ ...previous, [id]: height }));
     }
-  };
+    return () => {
+      resizeObserverRef.current?.unobserve(node);
+      itemNodesRef.current.delete(id);
+    };
+  }, []);
   useLayoutEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return undefined;
+    if (!container) return;
+    setContainerHeight(container.clientHeight);
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setContainerHeight(entry.contentRect.height);
     });
     observer.observe(container);
-    setContainerHeight(container.clientHeight);
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver((entries) => {
       setHeightMap((currentMap) => {
-        let changed = false;
-        const next = { ...currentMap };
+        let next = currentMap;
         entries.forEach((entry) => {
           const target = entry.target as HTMLElement;
           const id = target.dataset.id;
-          if (!id) return;
+          if (!id || itemNodesRef.current.get(id) !== target) return;
           if (ignoreInvisibleItems && getComputedStyle(target).display === 'none') return;
           const height = entry.contentRect.height;
-          if (!isFinite(height) || Math.floor(currentMap[id] ?? 0) === Math.floor(height)) return;
+          if (!isFinite(height) || height <= 0 || currentMap[id] === height) return;
+          if (next === currentMap) next = Object.assign(Object.create(null), currentMap);
           next[id] = height;
-          changed = true;
         });
-        return changed ? next : currentMap;
+        return next;
       });
     });
     resizeObserverRef.current = observer;
@@ -1567,7 +1708,14 @@ export const VirtualList = forwardRef<any, AnyUIReactProps>(function VirtualList
     };
   }, [ignoreInvisibleItems]);
   useImperativeHandle(ref, () => ({
-    refresh: () => setHeightMap({}),
+    refresh: () => {
+      const measured: Record<string, number> = Object.create(null);
+      itemNodesRef.current.forEach((node, id) => {
+        const height = node.getBoundingClientRect().height;
+        if (height > 0) measured[id] = height;
+      });
+      setHeightMap(measured);
+    },
     refreshDisplay: () => setScrollTop(containerRef.current?.scrollTop ?? 0),
     scrollTo: (top: number) => {
       if (containerRef.current) containerRef.current.scrollTop = top;
@@ -1593,11 +1741,11 @@ export const VirtualList = forwardRef<any, AnyUIReactProps>(function VirtualList
     getContainer: () => containerRef.current ?? undefined,
   }), [items, itemHeights, prefixHeights]);
   return (
-    <div {...pickDataAttrs(rest)} ref={containerRef} className={cx('a-virtual-list', className)} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
+    <div {...pickDataAttrs(rest)} ref={containerRef} role="group" tabIndex={rest.tabIndex ?? 0} aria-label={rest['aria-label'] || 'Virtual list'} className={cx('a-virtual-list', className)} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
       <div className="a-virtual-list__inner a-scroll-shadows" style={{ height: totalHeight }}>
         <div className="a-virtual-list__filler" style={{ transform: `translateY(${firstItemTop}px)` }}>
           {displayItems.map((item: any) => (
-            <div ref={setItemRef(String(item.id))} key={item.id} className="a-virtual-list__item" data-index={item.__listIndex} data-id={item.id}>
+            <div ref={setItemRef} key={item.id} className="a-virtual-list__item" data-index={item.__listIndex} data-id={item.id}>
               {typeof children === 'function' ? children({ item, index: item.__listIndex }) : children}
             </div>
           ))}
@@ -1692,225 +1840,127 @@ export const Masonry = forwardRef<HTMLDivElement, AnyUIReactProps>(function Maso
   );
 });
 
-export const Chat = forwardRef<HTMLDivElement, AnyUIReactProps>(function Chat({ className, messages = [] as AChatMessage[], ...rest }, ref) {
+export const Chat = forwardRef<HTMLDivElement, AnyUIReactProps>(function Chat(
+  { className, messages = [] as AChatMessage[], ...rest },
+  ref,
+) {
+  const list = useRef<{ getContainer(): HTMLElement | undefined }>(null);
+  const transcript = useRef<ReturnType<typeof followChat> | undefined>(undefined);
+  const items = useMemo(() => messages.map((message: AChatMessage, index: number) => ({
+    id: String(message.id ?? index), message,
+  })), [messages]);
+  useLayoutEffect(() => {
+    const viewport = list.current?.getContainer();
+    if (!viewport) return;
+    transcript.current = followChat(viewport);
+    return () => transcript.current?.destroy();
+  }, []);
+  useLayoutEffect(() => transcript.current?.latest(), [messages.length, messages.at(-1)?.id]);
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-chat', className)}>
-      <div className="a-virtual-list">
-        <div className="a-virtual-list__inner a-scroll-shadows">
-          <div className="a-virtual-list__filler">
-            {messages.map((message, index) => (
-              <div key={message.id ?? index} className="a-virtual-list__item" data-index={index} data-id={message.id}>
-                <div className={cx('a-chat__message', message.role === 'self' ? 'a-chat__message--self' : 'a-chat__message--target')}>
-                  <div className="a-chat__content">
-                    <pre>{message.content}</pre>
-                  </div>
-                </div>
-              </div>
-            ))}
+    <div {...pickDataAttrs(rest)} ref={ref} style={rest.style} className={cx('a-chat', className)}>
+      <VirtualList ref={list} items={items} aria-label={rest['aria-label'] || 'Chat messages'} estimatedItemHeight={88}>
+        {({ item: { message } }: { item: { message: AChatMessage } }) => (
+          <div className={cx('a-chat__message', message.role === 'self' ? 'a-chat__message--self' : 'a-chat__message--target')}>
+            <div className="a-chat__content"><pre>{message.content}</pre></div>
           </div>
-        </div>
-      </div>
+        )}
+      </VirtualList>
     </div>
   );
 });
 
-const paginationItems = ({ current, pageSize, total }: PaginationMeta) => {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  return Array.from({ length: totalPages }, (_, index) => index + 1).slice(0, 12).map((value) => ({
-    text: String(value),
-    value,
-    disabled: false,
-    selected: value === current,
-  }));
-};
-
-export const Pagination = forwardRef<HTMLDivElement, AnyUIReactProps>(function Pagination({ className, pagination = { current: 1, pageSize: 10, total: 0 }, onUpdatePagination, onChange, ...rest }, ref) {
-  const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
-  const update = (current: number) => {
-    const next = { ...pagination, current };
+export const Pagination = forwardRef<HTMLDivElement, AnyUIReactProps>(function Pagination(
+  { className, pagination = { current: 1, pageSize: 10, total: 0 }, onUpdatePagination, onChange,
+    shape = 'rounded', siblingCount, boundaryCount, prevIcon = 'uil:angle-left', nextIcon = 'uil:angle-right', ...rest }, ref,
+) {
+  const count = pageCount(pagination.total, pagination.pageSize);
+  const current = currentPage(count, pagination.current);
+  const pages = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    revealCurrent(pages.current);
+  }, [current, count, siblingCount, boundaryCount]);
+  useLayoutEffect(() => {
+    if (!pages.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => revealCurrent(pages.current));
+    observer.observe(pages.current);
+    return () => observer.disconnect();
+  }, []);
+  const update = (page: number) => {
+    const next = { ...pagination, current: page };
     onUpdatePagination?.(next);
     onChange?.(next);
   };
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-pagination', className)}>
-      <div className={cx('a-pagination__guide', 'a-pagination__prev', pagination.current <= 1 && 'a-pagination__guide--disable')} onClick={() => update(Math.max(1, pagination.current - 1))}>
-        <Icon icon="uil:angle-left" />
+    <div {...pickDataAttrs(rest)} ref={ref} className={cx('a-pagination', `a-pagination--shape-${shape}`, className)}>
+      <button type="button" aria-label="Previous page" className="a-pagination__guide a-pagination__prev" disabled={current <= 1} onClick={() => update(current - 1)}>
+        <Icon icon={prevIcon} />
+      </button>
+      <div ref={pages} className="a-pagination__pages">
+        {paginationPages(count, current, siblingCount, boundaryCount).map((page) => typeof page === 'number' ? (
+          <button type="button" key={page} className={cx('a-pagination__page', page === current && 'a-pagination__page--selected')} aria-current={page === current ? 'page' : undefined} onClick={() => update(page)}>
+            <span>{page}</span>
+          </button>
+        ) : <span key={page} aria-hidden="true" className="a-pagination__page a-pagination__page--disabled">…</span>)}
       </div>
-      <div className="a-pagination__pages">
-        {paginationItems(pagination).map((item) => (
-          <div key={item.value} className={cx('a-pagination__page', item.selected && 'a-pagination__page--selected')} onClick={() => update(item.value)}>
-            <span>{item.text}</span>
-          </div>
-        ))}
-      </div>
-      <div className={cx('a-pagination__guide', 'a-pagination__next', pagination.current >= totalPages && 'a-pagination__guide--disable')} onClick={() => update(Math.min(totalPages, pagination.current + 1))}>
-        <Icon icon="uil:angle-right" />
-      </div>
+      <button type="button" aria-label="Next page" className="a-pagination__guide a-pagination__next" disabled={current >= count} onClick={() => update(current + 1)}>
+        <Icon icon={nextIcon} />
+      </button>
     </div>
   );
 });
 
-const popperGroupListeners = new Set<(payload: { group: string; popperId: string }) => void>();
-
-const emitPopperGroupShow = (payload: { group: string; popperId: string }) => {
-  popperGroupListeners.forEach((listener) => listener(payload));
-};
-
-const getPlacementStyle = (trigger: HTMLElement, popup: HTMLElement, placement = 'bottom', offset = 18) => {
-  const triggerRect = trigger.getBoundingClientRect();
-  const popupRect = popup.getBoundingClientRect();
-  const [side, align] = String(placement).split('-');
-  let top = triggerRect.bottom + offset;
-  let left = triggerRect.left + triggerRect.width / 2 - popupRect.width / 2;
-  if (side === 'top') top = triggerRect.top - popupRect.height - offset;
-  if (side === 'left') {
-    top = triggerRect.top + triggerRect.height / 2 - popupRect.height / 2;
-    left = triggerRect.left - popupRect.width - offset;
-  }
-  if (side === 'right') {
-    top = triggerRect.top + triggerRect.height / 2 - popupRect.height / 2;
-    left = triggerRect.right + offset;
-  }
-  if ((side === 'top' || side === 'bottom') && align === 'start') left = triggerRect.left;
-  if ((side === 'top' || side === 'bottom') && align === 'end') left = triggerRect.right - popupRect.width;
-  if ((side === 'left' || side === 'right') && align === 'start') top = triggerRect.top;
-  if ((side === 'left' || side === 'right') && align === 'end') top = triggerRect.bottom - popupRect.height;
-  return { top, left };
-};
-
 export const Popper = forwardRef<any, AnyUIReactProps>(function Popper(
   {
-    children,
-    className,
-    popup,
-    popupClass,
-    triggerType = 'hover',
-    appendToBody = true,
-    zIndex = 3000,
-    placement = 'bottom',
-    offset = 18,
-    hideDelay = 100,
-    closeWhenClickOutside = true,
-    group = '',
-    visible = false,
-    onPopupStatusChanged,
-    ...rest
+    children, className, popup, popupClass, kind, triggerType = 'hover', appendToBody = true,
+    zIndex = 3000, placement = 'bottom', offset = 18, openDelay = 0, hideDelay = 100,
+    closeWhenClickOutside = true, disabled = false, group = '', visible = false,
+    onPopupStatusChanged, ...rest
   },
   ref,
 ) {
-  const triggerRef = useRef<HTMLSpanElement | null>(null);
-  const popupRef = useRef<HTMLDivElement | null>(null);
-  const popperId = useId();
-  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [open, setOpen] = useState(triggerType === 'manual' ? Boolean(visible) : false);
-  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({ zIndex });
-  const setOpenState = (next: boolean) => {
-    setOpen((current) => {
-      if (current !== next) onPopupStatusChanged?.(next);
-      return next;
-    });
-    if (next && group) emitPopperGroupShow({ group, popperId });
-  };
-  const updatePosition = () => {
-    const trigger = triggerRef.current;
-    const popupEl = popupRef.current;
-    if (!trigger || !popupEl) return;
-    const position = appendToBody ? getPlacementStyle(trigger, popupEl, placement, offset) : {};
-    setPopupStyle({
-      position: appendToBody ? 'fixed' : 'absolute',
-      zIndex,
-      ...position,
-    });
-  };
-  const show = () => {
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    setOpenState(true);
-    requestAnimationFrame(updatePosition);
-  };
-  const hide = () => {
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    setOpenState(false);
-  };
-  const delayHide = () => {
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    hideTimeoutRef.current = setTimeout(hide, hideDelay);
-  };
-  const toggle = (event?: React.SyntheticEvent) => {
-    event?.preventDefault();
-    event?.stopPropagation();
-    open ? hide() : show();
-  };
-  useEffect(() => {
-    if (triggerType === 'manual') setOpenState(Boolean(visible));
-  }, [visible, triggerType]);
-  useEffect(() => {
-    if (!group) return undefined;
-    const listener = (payload: { group: string; popperId: string }) => {
-      if (payload.group === group && payload.popperId !== popperId) hide();
-    };
-    popperGroupListeners.add(listener);
-    return () => {
-      popperGroupListeners.delete(listener);
-    };
-  }, [group, popperId]);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const popupId = 'a-popper-' + useId();
+  const [open, setOpen] = useState(false);
+  const options = { triggerType, group, kind, disabled, openDelay, hideDelay, closeWhenClickOutside, onPopupStatusChanged };
+  const latest = useRef(options);
+  useLayoutEffect(() => { latest.current = options; });
+  const [controller] = useState(() => createPopperController(
+    () => latest.current,
+    (next) => {
+      setOpen(next);
+      latest.current.onPopupStatusChanged?.(next);
+    },
+  ));
+  useLayoutEffect(() => controller.bind(triggerRef.current!, popupId), [controller, popupId]);
   useLayoutEffect(() => {
-    if (!open) return undefined;
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-    };
-  }, [open, appendToBody, placement, offset, zIndex]);
-  useEffect(() => {
-    if (!open || !closeWhenClickOutside || !['click', 'contextmenu'].includes(triggerType)) return undefined;
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (triggerRef.current?.contains(target) || popupRef.current?.contains(target)) return;
-      hide();
-    };
-    window.addEventListener('mousedown', onPointerDown);
-    return () => window.removeEventListener('mousedown', onPointerDown);
-  }, [open, closeWhenClickOutside, triggerType]);
-  useEffect(() => () => {
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-  }, []);
-  useImperativeHandle(ref, () => ({ show, hide, getTriggerEl: () => triggerRef.current ?? undefined, getPopupEl: () => popupRef.current ?? undefined }), [open]);
-  const popupNode = open ? (
-    <div
-      ref={popupRef}
-      className={cx('a-popper__popup', popupClass)}
-      style={popupStyle}
-      onMouseEnter={triggerType === 'hover' ? show : undefined}
-      onMouseLeave={triggerType === 'hover' ? delayHide : undefined}
-      onClick={!appendToBody ? (event) => event.stopPropagation() : undefined}
-    >
+    if (triggerType === 'manual' && visible && !disabled) controller.show();
+    else controller.hide();
+    controller.describeTrigger();
+  }, [controller, triggerType, disabled, kind, visible]);
+  useLayoutEffect(() => {
+    if (!open || !popupRef.current) return;
+    return controller.position(popupRef.current, placement, offset, appendToBody);
+  }, [controller, open, appendToBody, placement, offset]);
+  useImperativeHandle(ref, () => ({
+    show: controller.show,
+    hide: controller.hide,
+    getTriggerEl: () => triggerRef.current ?? undefined,
+    getPopupEl: () => popupRef.current ?? undefined,
+  }), [controller]);
+
+  const panel = open ? (
+    <div ref={popupRef} id={popupId} role={kind} className={cx('a-popper__popup', popupClass)} style={{ zIndex }}>
       {popup}
     </div>
   ) : null;
   return (
-    <span
-      {...pickDataAttrs(rest)}
-      ref={triggerRef}
-      className={cx('a-popper__trigger', className)}
-      style={{ position: appendToBody ? undefined : 'relative', ...rest.style }}
-      onMouseEnter={triggerType === 'hover' ? show : undefined}
-      onMouseLeave={triggerType === 'hover' ? delayHide : undefined}
-      onFocus={triggerType === 'hover' ? show : undefined}
-      onBlur={triggerType === 'hover' ? delayHide : undefined}
-      onClick={triggerType === 'click' ? toggle : undefined}
-      onContextMenu={triggerType === 'contextmenu' ? toggle : undefined}
-      onKeyDown={(event) => {
-        if (triggerType === 'click' && (event.key === 'Enter' || event.key === ' ')) toggle(event);
-        if (event.key === 'Escape') hide();
-      }}
-      role={triggerType === 'manual' ? undefined : 'button'}
-      tabIndex={triggerType === 'manual' ? undefined : 0}
-    >
-      {children}
-      {appendToBody && typeof document !== 'undefined' ? createPortal(popupNode, document.body) : popupNode}
-    </span>
+    <>
+      <span {...pickDataAttrs(rest)} ref={triggerRef} className={cx('a-popper__trigger', className)} style={rest.style}>
+        {children}
+      </span>
+      {appendToBody && typeof document !== 'undefined' ? createPortal(panel, document.body) : panel}
+    </>
   );
 });
 
@@ -1938,12 +1988,13 @@ export const PopupMenu = forwardRef<HTMLDivElement, AnyUIReactProps>(function Po
   return (
     <Popper
       ref={popperRef}
+      kind="menu"
       className={className}
       triggerType={triggerType}
       popup={
         <div ref={setMenuRef} className={cx('a-popup-menu', menuClass)} style={{ width: formatStyleSize(width) }}>
-          {items.map((item) => (
-            <div key={getPopupMenuKey(item)} className="a-popup-menu__item" onClick={() => command(item)}>
+          {items.map((item: PopMenuItem | string) => (
+            <div key={getPopupMenuKey(item)} className="a-popup-menu__item" role="menuitem" tabIndex={-1} onClick={() => command(item)}>
               <span>{getPopupMenuName(item)}</span>
             </div>
           ))}
@@ -1990,8 +2041,10 @@ export const DropdownMenu = forwardRef<HTMLDivElement, AnyUIReactProps>(function
   return (
     <Popper
       ref={popperRef}
+      kind="menu"
       className={className}
-      triggerType={disabled ? 'manual' : triggerType}
+      triggerType={triggerType}
+      disabled={disabled}
       placement={placement}
       offset={offset}
       onPopupStatusChanged={(visible: boolean) => onVisibleChange?.(visible)}
@@ -2012,6 +2065,9 @@ export const DropdownMenu = forwardRef<HTMLDivElement, AnyUIReactProps>(function
                   item.danger && !item.disabled && 'a-dropdown-menu__item--danger',
                   item.disabled && 'a-dropdown-menu__item--disabled',
                 )}
+                role="menuitem"
+                tabIndex={-1}
+                aria-disabled={item.disabled || undefined}
                 onClick={() => command(item)}
               >
                 {renderItem ? (
@@ -2055,20 +2111,15 @@ export const Tooltip = forwardRef<any, AnyUIReactProps>(function Tooltip(
   ref,
 ) {
   const popperRef = useRef<any>(null);
-  const openTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const manualHover = !disabled && triggerType === 'hover' && openDelay > 0;
-  const clearTimers = () => {
-    if (openTimeoutRef.current) clearTimeout(openTimeoutRef.current);
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-  };
-  useEffect(() => clearTimers, []);
   useImperativeHandle(ref, () => ({ show: () => popperRef.current?.show?.(), hide: () => popperRef.current?.hide?.() }), []);
   return (
     <Popper
       ref={popperRef}
       className={className}
-      triggerType={disabled || manualHover ? 'manual' : triggerType}
+      kind="tooltip"
+      triggerType={triggerType}
+      disabled={disabled}
+      openDelay={openDelay}
       placement={placement}
       offset={offset}
       hideDelay={hideDelay}
@@ -2077,29 +2128,13 @@ export const Tooltip = forwardRef<any, AnyUIReactProps>(function Tooltip(
       popupClass={popupClass}
       onPopupStatusChanged={(visible: boolean) => onVisibleChange?.(visible)}
       popup={
-        <div className="a-tooltip" style={{ maxWidth: formatStyleSize(maxWidth) }}>
+        <div className="a-tooltip" style={{ maxWidth: `min(${formatStyleSize(maxWidth)}, calc(100vw - 16px))` }}>
           {content}
         </div>
       }
       {...rest}
     >
-      {manualHover ? (
-        <span
-          className="a-tooltip__trigger"
-          onMouseEnter={() => {
-            clearTimers();
-            openTimeoutRef.current = setTimeout(() => popperRef.current?.show?.(), openDelay);
-          }}
-          onMouseLeave={() => {
-            clearTimers();
-            closeTimeoutRef.current = setTimeout(() => popperRef.current?.hide?.(), hideDelay);
-          }}
-        >
-          {children}
-        </span>
-      ) : (
-        children
-      )}
+      {children}
     </Popper>
   );
 });
@@ -2125,9 +2160,8 @@ export const Item = forwardRef<HTMLElement, AnyUIReactProps>(function Item(
   const interactive = (clickable || Boolean(href)) && !disabled;
   const Tag: any = href && !disabled ? 'a' : 'div';
   return (
-    <Tag
-      {...pickDataAttrs(rest)}
-      ref={ref}
+    <div
+      ref={ref as React.Ref<HTMLDivElement>}
       className={cx(
         'a-item',
         size === 'small' && 'a-item--small',
@@ -2137,37 +2171,42 @@ export const Item = forwardRef<HTMLElement, AnyUIReactProps>(function Item(
         className,
       )}
       style={rest.style}
-      href={Tag === 'a' ? href : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      role={interactive && Tag !== 'a' ? 'button' : undefined}
       aria-disabled={disabled || undefined}
-      onClick={(event: React.MouseEvent) => {
-        if (disabled) {
-          event.preventDefault();
-          return;
-        }
-        onClick?.(event);
-      }}
-      onKeyDown={(event: React.KeyboardEvent) => {
-        if (!interactive || Tag === 'a') return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement).click();
-        }
-      }}
     >
-      {media ? <div className="a-item__media">{media}</div> : null}
-      <div className="a-item__content">
-        {renderContent(
-          children,
-          <>
-            {title ? <div className="a-item__title">{title}</div> : null}
-            {description ? <div className="a-item__description">{description}</div> : null}
-          </>,
-        )}
-      </div>
-      {actions ? <div className="a-item__actions">{actions}</div> : null}
-    </Tag>
+      <Tag
+        {...pickDataAttrs(rest)}
+        className="a-item__main"
+        href={Tag === 'a' ? href : undefined}
+        tabIndex={interactive && !href ? 0 : undefined}
+        role={interactive && Tag !== 'a' ? 'button' : undefined}
+        onClick={(event: React.MouseEvent) => {
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.(event);
+        }}
+        onKeyDown={(event: React.KeyboardEvent) => {
+          if (!interactive || Tag === 'a' || event.target !== event.currentTarget || event.repeat) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).click();
+          }
+        }}
+      >
+        {media ? <div className="a-item__media">{media}</div> : null}
+        <div className="a-item__content">
+          {renderContent(
+            children,
+            <>
+              {title ? <div className="a-item__title">{title}</div> : null}
+              {description ? <div className="a-item__description">{description}</div> : null}
+            </>,
+          )}
+        </div>
+      </Tag>
+      {actions ? <div className="a-item__actions" inert={disabled}>{actions}</div> : null}
+    </div>
   );
 });
 
@@ -2275,19 +2314,31 @@ export const QrCode = forwardRef<HTMLDivElement, AnyUIReactProps>(function QrCod
 export const Upload = forwardRef<HTMLDivElement, AnyUIReactProps>(function Upload({ children, className, status = 'default', clickable = true, disabled = false, onUpload, ...rest }, ref) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const showDefault = (status === 'default' || !status) && !dragging;
+  useEffect(() => {
+    if (disabled) setDragging(false);
+  }, [disabled]);
+  const content = status === 'uploading' ? rest.uploading
+    : status === 'error' ? rest.error
+    : status === 'success' ? rest.success : children;
   const emitUpload = (files?: FileList | null) => {
     const file = files?.[0];
-    if (file) onUpload?.(file);
+    if (file && !disabled) onUpload?.(file);
   };
   return (
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
       className={cx('a-upload', clickable && 'a-upload--clickable', disabled && 'a-upload--disabled', className)}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable && !disabled ? 0 : undefined}
+      aria-disabled={clickable && disabled ? true : undefined}
       onClick={() => clickable && !disabled && inputRef.current?.click()}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || !clickable || disabled) return;
+        activateOnKey(event.nativeEvent, () => inputRef.current?.click());
+      }}
       onDragEnter={(event) => {
-        setDragging(true);
+        if (!disabled) setDragging(true);
         event.preventDefault();
       }}
       onDragOver={(event) => event.preventDefault()}
@@ -2296,14 +2347,28 @@ export const Upload = forwardRef<HTMLDivElement, AnyUIReactProps>(function Uploa
         setDragging(false);
       }}
       onDrop={(event) => {
-        if (!disabled) emitUpload(event.dataTransfer.files);
-        setDragging(false);
         event.preventDefault();
         event.stopPropagation();
+        setDragging(false);
+        emitUpload(event.dataTransfer?.files);
       }}
     >
-      <input ref={inputRef} type="file" hidden multiple={rest.multiple} accept={rest.accept} onChange={(event) => emitUpload(event.currentTarget.files)} />
-      {dragging ? rest.dragging : status === 'uploading' ? rest.uploading : status === 'error' ? rest.error : status === 'success' ? rest.success : showDefault ? children : null}
+      <input
+        ref={inputRef}
+        type="file"
+        hidden
+        disabled={disabled || !clickable}
+        multiple={rest.multiple}
+        accept={rest.accept}
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          input.value = '';
+          if (file && clickable && !disabled) onUpload?.(file);
+        }}
+      />
+      {(dragging && !disabled ? rest.dragging : null) ?? content ?? children}
     </div>
   );
 });
@@ -2312,7 +2377,7 @@ export const Message = forwardRef<HTMLDivElement, AnyUIReactProps>(function Mess
   const iconName = icon || defaultMessageIcon[type] || '';
   const displayIcon = showIcon && !!iconName;
   return (
-    <div {...pickDataAttrs(rest)} ref={ref} role="dialog" className={cx('a-message', `a-message--${type}`, displayIcon && 'a-message--has-icon', round && 'a-message--round', className)}>
+    <div {...pickDataAttrs(rest)} ref={ref} role={type === 'error' || type === 'warning' ? 'alert' : 'status'} className={cx('a-message', `a-message--${type}`, displayIcon && 'a-message--has-icon', round && 'a-message--round', className)}>
       {displayIcon ? (
         <div className="a-message__icon">
           <Icon icon={iconName} />
@@ -2435,49 +2500,12 @@ const useVueTransition = (name: string, active: boolean, leaveDuration = 320): [
       firstRef.current = false;
       return undefined;
     }
-    if (active) {
-      setRendered(true);
-      setTransitionClass(name + '-enter-active ' + name + '-enter-from');
-      const raf = requestAnimationFrame(() =>
-        requestAnimationFrame(() => setTransitionClass(name + '-enter-active ' + name + '-enter-to')),
-      );
-      const timer = window.setTimeout(() => setTransitionClass(''), leaveDuration);
-      return () => {
-        cancelAnimationFrame(raf);
-        window.clearTimeout(timer);
-      };
-    }
-    setTransitionClass(name + '-leave-active ' + name + '-leave-from');
-    const raf = requestAnimationFrame(() =>
-      requestAnimationFrame(() => setTransitionClass(name + '-leave-active ' + name + '-leave-to')),
-    );
-    const timer = window.setTimeout(() => {
-      setRendered(false);
-      setTransitionClass('');
-    }, leaveDuration);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
+    if (active) setRendered(true);
+    return runTransition(name, active, leaveDuration, setTransitionClass, () => {
+      if (!active) setRendered(false);
+    });
   }, [active]);
   return [rendered, transitionClass];
-};
-
-// simple shared refcount so stacked popups don't unlock each other
-let scrollLockCount = 0;
-
-const lockBodyScroll = () => {
-  scrollLockCount += 1;
-  if (scrollLockCount === 1 && typeof document !== 'undefined') {
-    document.body.classList.add('a-scroll-locked');
-  }
-};
-
-const unlockBodyScroll = () => {
-  scrollLockCount = Math.max(0, scrollLockCount - 1);
-  if (scrollLockCount === 0 && typeof document !== 'undefined') {
-    document.body.classList.remove('a-scroll-locked');
-  }
 };
 
 // A low-level centered overlay primitive, used by Dialog and friends.
@@ -2520,28 +2548,20 @@ export const Popup = forwardRef<HTMLDivElement, AnyUIReactProps>(function Popup(
       onClose?.();
     }
   }, [modelValue]);
-  useEffect(() => {
-    if (!modelValue) return undefined;
-    lockBodyScroll();
-    return () => unlockBodyScroll();
-  }, [modelValue]);
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !modelValue || !maskClosable) return;
-      doClose();
-    };
-    document.addEventListener('keydown', onKeydown);
-    return () => document.removeEventListener('keydown', onKeydown);
-  }, [modelValue, maskClosable, onUpdateModelValue, onClose]);
+  const wrapper = useOverlay(ref, rendered, modelValue, appendToBody, {
+    modal: showMask, order: zIndex, lock: showMask, close: () => { if (maskClosable) doClose(); },
+  });
   const node = rendered ? (
     <div
       {...pickDataAttrs(rest)}
-      ref={ref}
+      ref={wrapper}
+      tabIndex={-1}
+      inert={!modelValue}
       className={cx('a-popup', transitionClass, className)}
       style={{ zIndex, ...rest.style }}
       role="dialog"
-      aria-modal="true"
+      aria-modal={showMask || undefined}
+      aria-label={rest['aria-label'] || (rest['aria-labelledby'] ? undefined : 'Popup')}
     >
       {showMask ? <div className="a-popup__mask" onClick={() => maskClosable && doClose()} /> : null}
       <div
@@ -2579,10 +2599,12 @@ export const Dialog = forwardRef<HTMLDivElement, AnyUIReactProps>(function Dialo
   },
   ref,
 ) {
+  const titleId = 'a-dialog-title-' + useId();
   const close = () => onUpdateModelValue?.(false);
   return (
     <Popup
       ref={ref}
+      aria-labelledby={rest['aria-labelledby'] ?? titleId}
       modelValue={modelValue}
       width={width}
       maskClosable={maskClosable}
@@ -2594,7 +2616,7 @@ export const Dialog = forwardRef<HTMLDivElement, AnyUIReactProps>(function Dialo
     >
       <div {...pickDataAttrs(rest)} className={cx('a-dialog', className)}>
         <div className="a-dialog__header">
-          <div className="a-dialog__header-main">
+          <div id={titleId} className="a-dialog__header-main">
             {renderContent(header, <span className="a-dialog__title">{title}</span>)}
           </div>
           {showClose ? (
@@ -3040,7 +3062,7 @@ const applyLoadingMaskState = () => {
 
 const showLoadingMask = (options: LoadingMaskShowOptions = {}) => {
   if (typeof document === 'undefined') return;
-  if (loadingMaskDestroyTimeout) {
+  if (loadingMaskDestroyTimeout !== undefined) {
     window.clearTimeout(loadingMaskDestroyTimeout);
     loadingMaskDestroyTimeout = undefined;
   }
@@ -3068,7 +3090,7 @@ const showLoadingMask = (options: LoadingMaskShowOptions = {}) => {
 };
 
 const hideLoadingMask = () => {
-  if (!fullscreenMask) return;
+  if (!fullscreenMask || loadingMaskDestroyTimeout !== undefined) return;
   fullscreenMask.desired = { ...fullscreenMask.desired, visible: false };
   applyLoadingMaskState();
   loadingMaskDestroyTimeout = window.setTimeout(() => {
@@ -3103,6 +3125,9 @@ export const Table = forwardRef<HTMLDivElement, AnyUIReactProps>(function Table(
   },
   ref,
 ) {
+  const container = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => container.current!);
+  useLayoutEffect(() => observeTableScroll(container.current!), []);
   const getColStyle = (column: TableColumn): React.CSSProperties | undefined =>
     column.width !== undefined ? { width: formatStyleSize(column.width) } : undefined;
   const getCellStyle = (column: TableColumn): React.CSSProperties | undefined =>
@@ -3111,7 +3136,7 @@ export const Table = forwardRef<HTMLDivElement, AnyUIReactProps>(function Table(
   return (
     <div
       {...pickDataAttrs(rest)}
-      ref={ref}
+      ref={container}
       className={cx('a-table', striped && 'a-table--striped', hoverable && 'a-table--hoverable', round && 'a-table--round', className)}
       style={rest.style}
     >
@@ -3124,7 +3149,7 @@ export const Table = forwardRef<HTMLDivElement, AnyUIReactProps>(function Table(
         <thead>
           <tr>
             {columns.map((column: TableColumn) => (
-              <th key={column.key} className="a-table__th" style={getCellStyle(column)}>
+              <th scope="col" key={column.key} className="a-table__th" style={getCellStyle(column)}>
                 {column.title}
               </th>
             ))}
@@ -3133,7 +3158,17 @@ export const Table = forwardRef<HTMLDivElement, AnyUIReactProps>(function Table(
         {data.length ? (
           <tbody>
             {data.map((row: TableRow, index: number) => (
-              <tr key={index} className="a-table__row" onClick={() => onRowClick?.(row, index)}>
+              <tr
+                key={index}
+                className="a-table__row"
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={() => onRowClick?.(row, index)}
+                onKeyDown={(event) => {
+                  if (onRowClick && event.target === event.currentTarget) {
+                    activateOnKey(event.nativeEvent, () => onRowClick(row, index));
+                  }
+                }}
+              >
                 {columns.map((column: TableColumn) => (
                   <td key={column.key} className="a-table__td" style={getCellStyle(column)}>
                     {renderCell?.(column, row, row[column.key], index) ?? formatCell(row[column.key])}
@@ -3166,17 +3201,17 @@ export const Slider = forwardRef<HTMLDivElement, AnyUIReactProps>(function Slide
   ref,
 ) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const clampToStep = (raw: number) => {
-    const stepStr = String(step);
-    const dotIndex = stepStr.indexOf('.');
-    const decimals = dotIndex === -1 ? 0 : stepStr.length - dotIndex - 1;
-    const stepped = min + Math.round((raw - min) / step) * step;
-    return Math.min(max, Math.max(min, Number(stepped.toFixed(decimals))));
-  };
+  const clampToStep = (raw: number) => sliderValue(raw, min, max, step);
   const [value, setValue] = useState(clampToStep(Number(modelValue)));
   const [dragging, setDragging] = useState(false);
   const [hovering, setHovering] = useState(false);
   const valueRef = useRef(value);
+  const control = useControlField(rest, () => {
+    const next = clampToStep(min);
+    valueRef.current = next;
+    setValue(next);
+    onUpdateModelValue?.(next);
+  });
   useEffect(() => {
     const next = clampToStep(Number(modelValue));
     valueRef.current = next;
@@ -3198,37 +3233,41 @@ export const Slider = forwardRef<HTMLDivElement, AnyUIReactProps>(function Slide
     return min + ratio * (max - min);
   };
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0) return;
+    if (disabled || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     const target = e.currentTarget;
     target.focus({ preventScroll: true });
     target.setPointerCapture(e.pointerId);
     setDragging(true);
     commit(valueFromPointer(e.clientX));
-    const handleMove = (moveEvent: PointerEvent) => commit(valueFromPointer(moveEvent.clientX));
+    const handleMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId === e.pointerId) commit(valueFromPointer(moveEvent.clientX));
+    };
     const handleUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== e.pointerId) return;
       target.removeEventListener('pointermove', handleMove);
       target.removeEventListener('pointerup', handleUp);
       target.removeEventListener('pointercancel', handleUp);
+      target.removeEventListener('lostpointercapture', handleUp);
       if (target.hasPointerCapture(upEvent.pointerId)) target.releasePointerCapture(upEvent.pointerId);
       setDragging(false);
       onChange?.(valueRef.current);
+      control.notifyChange();
     };
     target.addEventListener('pointermove', handleMove);
     target.addEventListener('pointerup', handleUp);
     target.addEventListener('pointercancel', handleUp);
+    target.addEventListener('lostpointercapture', handleUp);
   };
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
-    let next: number | undefined;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = valueRef.current + step;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = valueRef.current - step;
-    else if (e.key === 'Home') next = min;
-    else if (e.key === 'End') next = max;
-    else return;
+    const next = sliderKeyValue(e.key, valueRef.current, min, max, step);
+    if (next === undefined) return;
     e.preventDefault();
-    commit(next as number);
+    if (next === valueRef.current) return;
+    commit(next);
     onChange?.(valueRef.current);
+    control.notifyChange();
   };
   const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const tooltipVisible = showTooltip && !disabled && (dragging || hovering);
@@ -3236,6 +3275,7 @@ export const Slider = forwardRef<HTMLDivElement, AnyUIReactProps>(function Slide
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
+      {...control.attributes}
       role="slider"
       tabIndex={disabled ? -1 : 0}
       aria-valuemin={min}
@@ -3320,6 +3360,7 @@ export const ProgressButton = forwardRef<HTMLDivElement, AnyUIReactProps>(functi
     children,
     className,
     value = 0,
+    type = 'outline',
     status = 'primary',
     round = false,
     fill = false,
@@ -3340,10 +3381,7 @@ export const ProgressButton = forwardRef<HTMLDivElement, AnyUIReactProps>(functi
   };
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onClick?.(event);
-    }
+    activateOnKey(event.nativeEvent, () => onClick?.(event));
   };
   return (
     <div
@@ -3354,6 +3392,7 @@ export const ProgressButton = forwardRef<HTMLDivElement, AnyUIReactProps>(functi
       aria-disabled={disabled}
       className={cx(
         'a-progress-button',
+        `a-progress-button--${type}`,
         `a-progress-button--${status}`,
         size !== 'default' && `a-progress-button--${size}`,
         round && 'a-progress-button--round',
@@ -3364,7 +3403,7 @@ export const ProgressButton = forwardRef<HTMLDivElement, AnyUIReactProps>(functi
         indeterminate && 'a-progress-button--indeterminate',
         className,
       )}
-      style={rest.style}
+      style={{ '--a-progress-button-progress': percent + '%', ...rest.style } as React.CSSProperties}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
@@ -3372,6 +3411,9 @@ export const ProgressButton = forwardRef<HTMLDivElement, AnyUIReactProps>(functi
         {striped ? <span className="a-progress-button__stripes" /> : null}
       </div>
       <span className="a-progress-button__inner">{children}</span>
+      {type === 'solid' && !indeterminate ? (
+        <span className="a-progress-button__inner a-progress-button__inner-fill" aria-hidden="true" inert>{children}</span>
+      ) : null}
     </div>
   );
 });
@@ -3392,74 +3434,45 @@ export const OtpInput = forwardRef<HTMLDivElement, AnyUIReactProps>(function Otp
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const normalize = (raw: string) => String(raw ?? '').replace(/\s/g, '').slice(0, length);
-  const [value, setValue] = useState(normalize(String(modelValue)));
-  const [activeIndex, setActiveIndex] = useState(Math.min(normalize(String(modelValue)).length, length - 1));
+  const formItem = useContext(FormItemContext);
+  const [value, setValue] = useState(() => otpValue(modelValue, length));
+  const [activeIndex, setActiveIndex] = useState(() => otpIndex(value.length, value, length));
   const [focused, setFocused] = useState(false);
   useEffect(() => {
-    const next = normalize(String(modelValue));
+    const next = otpValue(modelValue, length);
     setValue(next);
-    setActiveIndex((index) => Math.min(Math.max(index, 0), Math.min(next.length, length - 1)));
+    setActiveIndex((index) => otpIndex(next === value ? index : next.length, next, length));
   }, [modelValue, length]);
+  useLayoutEffect(() => selectOtpCell(inputRef.current, activeIndex), [value, activeIndex]);
   useEffect(() => {
     if (autoFocus && !disabled) inputRef.current?.focus({ preventScroll: true });
-  }, []);
-  const clampIndex = (index: number, nextValue: string) =>
-    Math.min(Math.max(index, 0), Math.min(nextValue.length, length - 1));
-  const update = (next: string) => {
-    const normalized = normalize(next);
-    if (normalized === value) return;
-    setValue(normalized);
-    onUpdateModelValue?.(normalized);
-    if (normalized.length === length) onComplete?.(normalized);
+  }, [autoFocus, disabled]);
+  const update = (raw: string, index: number) => {
+    if (disabled) return;
+    const next = otpValue(raw, length);
+    const active = otpIndex(index, next, length);
+    setActiveIndex(active);
+    if (inputRef.current) inputRef.current.value = next;
+    selectOtpCell(inputRef.current, active);
+    if (next === value) return;
+    setValue(next);
+    onUpdateModelValue?.(next);
+    formItem?.notifyChange();
+    if (next.length === otpLength(length)) onComplete?.(next);
   };
+  useFieldClear(formItem?.clearSignal, () => {
+    setValue('');
+    setActiveIndex(0);
+    onUpdateModelValue?.('');
+  });
   const focusAt = (index: number) => {
     if (disabled) return;
-    setActiveIndex(clampIndex(index, value));
-    inputRef.current?.focus();
+    const active = otpIndex(index, value, length);
+    inputRef.current?.focus({ preventScroll: true });
+    setActiveIndex(active);
+    selectOtpCell(inputRef.current, active);
   };
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      setActiveIndex((index) => clampIndex(index - 1, value));
-      return;
-    }
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      setActiveIndex((index) => clampIndex(index + 1, value));
-      return;
-    }
-    if (e.key === 'Backspace') {
-      e.preventDefault();
-      if (!value.length) return;
-      const next =
-        activeIndex < value.length
-          ? value.slice(0, activeIndex) + value.slice(activeIndex + 1)
-          : value.slice(0, -1);
-      update(next);
-      setActiveIndex(clampIndex(activeIndex - 1, next));
-      return;
-    }
-    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      let next = value;
-      if (activeIndex < value.length) next = value.slice(0, activeIndex) + e.key + value.slice(activeIndex + 1);
-      else if (value.length < length) next = value + e.key;
-      update(next);
-      setActiveIndex(clampIndex(activeIndex + 1, next));
-    }
-  };
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    if (disabled) return;
-    const pasted = normalize(e.clipboardData?.getData('text') || '');
-    if (!pasted) return;
-    update(pasted);
-    setActiveIndex(clampIndex(pasted.length, pasted));
-  };
-  const cells: string[] = [];
-  for (let i = 0; i < length; i += 1) cells.push(value[i] || '');
+  const cells = Array.from({ length: otpLength(length) }, (_, index) => value[index] || '');
   return (
     <div
       {...pickDataAttrs(rest)}
@@ -3481,14 +3494,25 @@ export const OtpInput = forwardRef<HTMLDivElement, AnyUIReactProps>(function Otp
       <input
         ref={inputRef}
         className="a-otp-input__hidden-input"
-        type="text"
+        type={masked ? 'password' : 'text'}
+        value={value}
+        aria-label={rest['aria-label'] || 'One-time code'}
+        {...fieldAttrs(formItem, rest)}
+        name={rest.name}
         inputMode="numeric"
         autoComplete="one-time-code"
         disabled={disabled}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onKeyDown={(e) => otpKeydown(e.nativeEvent, activeIndex, value, update)}
+        onChange={(e) => {
+          if (!(e.nativeEvent as InputEvent).isComposing) otpInput(e.currentTarget, length, update);
+        }}
+        onCompositionEnd={(e) => otpInput(e.currentTarget, length, update)}
+        onPaste={(e) => otpPaste(e.nativeEvent, length, update)}
+        onFocus={() => {
+          setFocused(true);
+          selectOtpCell(inputRef.current, activeIndex);
+        }}
+        onBlur={() => { setFocused(false); formItem?.notifyBlur(); }}
       />
       {cells.map((char, index) => (
         <div
@@ -3498,7 +3522,7 @@ export const OtpInput = forwardRef<HTMLDivElement, AnyUIReactProps>(function Otp
             char && 'a-otp-input__cell--filled',
             focused && index === activeIndex && 'a-otp-input__cell--active',
           )}
-          role="presentation"
+          aria-hidden="true"
           onPointerDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -3567,6 +3591,10 @@ export const ScrollFade = forwardRef<HTMLDivElement, AnyUIReactProps>(function S
     <div
       {...pickDataAttrs(rest)}
       ref={ref}
+      role="group"
+      tabIndex={rest.tabIndex ?? 0}
+      aria-label={rest['aria-label'] || 'Scrollable content'}
+      onKeyDown={(e) => scrollOnKey(e.nativeEvent, e.currentTarget)}
       className={cx(
         getScrollFadeClass(axis),
         fill && 'a-scroll-fade--fill',
@@ -3716,6 +3744,11 @@ export const ScrollArea = forwardRef<HTMLDivElement, AnyUIReactProps>(function S
     >
       <div
         ref={viewportRef}
+        role="group"
+        tabIndex={rest.tabIndex ?? 0}
+        aria-label={rest['aria-label'] || 'Scrollable content'}
+        aria-labelledby={rest['aria-labelledby']}
+        onKeyDown={(e) => scrollOnKey(e.nativeEvent, e.currentTarget)}
         className={cx('a-scroll-area__viewport', getScrollFadeClass(scrollFadeAxis))}
         style={{
           height: formatStyleSize(height),
@@ -3945,9 +3978,8 @@ export const TabPanel = forwardRef<HTMLDivElement, AnyUIReactProps>(function Tab
 (TabPanel as any).__anyuiRole = 'panel';
 
 type AccordionContextValue = {
-  isExpanded: (value: string | number | undefined) => boolean;
-  toggle: (value: string | number | undefined) => void;
-  register: (value: string | number | undefined) => void;
+  isExpanded: (key: string | number) => boolean;
+  toggle: (key: string | number) => void;
 };
 
 const AccordionContext = createContext<AccordionContextValue | undefined>(undefined);
@@ -3964,27 +3996,15 @@ export const Accordion = forwardRef<HTMLDivElement, AnyUIReactProps>(function Ac
 ) {
   const [internalValue, setInternalValue] = useState<string | number | Array<string | number> | undefined>(modelValue);
   useEffect(() => setInternalValue(modelValue), [modelValue]);
-  const itemCounterRef = useRef(0);
-  const itemsRef = useRef<Array<string | number>>([]);
+  const isExpanded = (key: string | number) => normalizeAccordionValue(internalValue).includes(key);
 
-  const register = (value: string | number | undefined) => {
-    const key = typeof value === 'undefined' ? itemCounterRef.current : value;
-    if (typeof value === 'undefined') itemCounterRef.current += 1;
-    if (!itemsRef.current.includes(key)) itemsRef.current.push(key);
-  };
-
-  const isExpanded = (value: string | number | undefined) => {
-    const key = typeof value === 'undefined' ? 0 : value;
-    return normalizeAccordionValue(internalValue).includes(key);
-  };
-
-  const toggle = (value: string | number | undefined) => {
-    const key = typeof value === 'undefined' ? 0 : value;
+  const toggle = (key: string | number) => {
     const active = normalizeAccordionValue(internalValue);
     let next: string | number | Array<string | number> | undefined;
     if (mode === 'single') {
       if (active.includes(key)) {
-        next = collapsible ? undefined : key;
+        if (!collapsible) return;
+        next = undefined;
       } else {
         next = key;
       }
@@ -3996,7 +4016,14 @@ export const Accordion = forwardRef<HTMLDivElement, AnyUIReactProps>(function Ac
     onChange?.(next);
   };
 
-  const ctx: AccordionContextValue = { isExpanded, toggle, register };
+  const ctx: AccordionContextValue = { isExpanded, toggle };
+  let index = 0;
+  const assignIndices = (nodes: React.ReactNode): React.ReactNode =>
+    React.Children.map(nodes, (child) => {
+      if (!React.isValidElement<AnyUIReactProps>(child)) return child;
+      if (child.type === Fragment) return React.cloneElement(child, {}, assignIndices(child.props.children));
+      return child.type === AccordionItem ? React.cloneElement(child, { __itemIndex: index++ }) : child;
+    });
 
   return (
     <AccordionContext.Provider value={ctx}>
@@ -4005,27 +4032,22 @@ export const Accordion = forwardRef<HTMLDivElement, AnyUIReactProps>(function Ac
         ref={ref}
         className={cx('a-accordion', border && 'a-accordion--border', round && 'a-accordion--round', className)}
       >
-        {children}
+        {assignIndices(children)}
       </div>
     </AccordionContext.Provider>
   );
 });
 
 export const AccordionItem = forwardRef<HTMLDivElement, AnyUIReactProps>(function AccordionItem(
-  { children, className, value, title = '', icon = '', expandIcon = 'ic:round-keyboard-arrow-down', disabled = false, header, ...rest },
+  { children, className, value, __itemIndex = 0, title = '', icon = '', expandIcon = 'ic:round-keyboard-arrow-down', disabled = false, header, ...rest },
   ref,
 ) {
   const ctx = useContext(AccordionContext);
-  const indexRef = useRef<number>(ctx ? -1 : 0);
-  if (ctx && indexRef.current === -1) {
-    indexRef.current = (ctx as any).__counter ?? 0;
-    (ctx as any).__counter = indexRef.current + 1;
-    ctx.register(value);
-  }
-  const expanded = ctx ? ctx.isExpanded(value) : false;
+  const key = value ?? __itemIndex;
+  const expanded = ctx?.isExpanded(key) ?? false;
   const toggle = () => {
     if (disabled) return;
-    ctx?.toggle(value);
+    ctx?.toggle(key);
   };
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -4064,7 +4086,12 @@ export const AccordionItem = forwardRef<HTMLDivElement, AnyUIReactProps>(functio
 
 export const buildInstaller = (componentList: React.ComponentType<any>[]) => componentList;
 
-const defaultComponentList = [
+const defaultComponentList: React.ComponentType<any>[] = [
+  Badge,
+  Breadcrumb,
+  InputNumber,
+  Autocomplete,
+  Skeleton,
   Button,
   Card,
   Checkbox,
@@ -4095,6 +4122,47 @@ const defaultComponentList = [
   Tag,
   Textarea,
   Upload,
+  AccordionItem,
+  Alert,
+  Avatar,
+  Chat,
+  ConfirmModal,
+  Content,
+  Dialog,
+  DropdownMenu,
+  Empty,
+  Footer,
+  Grid,
+  GridRow,
+  GridCol,
+  Header,
+  Item,
+  Kbd,
+  ListMenu,
+  ListMenuItem,
+  ListView,
+  ListViewItem,
+  LoadingMask,
+  Masonry,
+  OtpInput,
+  Pagination,
+  Popup,
+  Progress,
+  ProgressButton,
+  QrCode,
+  RadioButton,
+  ScrollArea,
+  ScrollFade,
+  Side,
+  Slider,
+  Switch,
+  Table,
+  Tab,
+  TabPanel,
+  Toast,
+  Tooltip,
+  VirtualList,
+  VirtualListItem,
 ];
 
 export default {

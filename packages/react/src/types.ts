@@ -29,6 +29,11 @@ export const PREDEFINED_SIZE: Record<AvatarSize, number> = {
   [AvatarSize.XSmall]: 16,
 };
 
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
 export interface AChatMessage {
   id: string | number;
   content: string;
@@ -61,7 +66,7 @@ export interface PopMenuCommandExtra {
 }
 
 export interface ARadioGroupItem {
-  label: string;
+  label: string | number;
   value: string | number;
 }
 
