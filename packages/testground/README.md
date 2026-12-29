@@ -47,7 +47,8 @@ Demo contract:
 The testground has a local Playwright suite. It is intentionally not wired into CI; run it when you want a browser-level check that the testground behavior still matches the component demos.
 
 ```bash
-pnpm test:e2e
+pnpm test:e2e        # Chromium
+pnpm test:e2e:all    # Chromium, Firefox and WebKit
 pnpm test:e2e:headed # optional, opens the browser
 pnpm test:e2e:ui     # optional, Playwright UI mode
 ```
