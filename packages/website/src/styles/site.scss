@@ -58,6 +58,7 @@ html {
 
 body {
   font-family: var(--font-normal);
+  font-weight: 500;
   color: var(--text);
   background: transparent;
   width: 100%;
@@ -68,7 +69,8 @@ body {
   // regions too.
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar, var(--line)) transparent;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --font-mono:
+    'JetBrains Mono Variable', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   --site-gutter: clamp(16px, 5vw, 24px);
   --site-header-top: calc(14px + env(safe-area-inset-top, 0px));
   --site-header-height: 54px;
@@ -125,7 +127,7 @@ html > body {
 }
 
 a {
-  color: var(--primary);
+  color: var(--a-primary-text);
   text-decoration: none;
 }
 
@@ -212,8 +214,7 @@ body[data-section='home'] .site-backdrop {
     transition:
       background-color var(--anim-duration, 200ms) ease,
       border-color var(--anim-duration, 200ms) ease,
-      box-shadow var(--anim-duration, 200ms) ease,
-      backdrop-filter var(--anim-duration, 200ms) ease;
+      box-shadow var(--anim-duration, 200ms) ease;
   }
 
   &__brand {
@@ -301,34 +302,6 @@ body[data-section='home'] .site-backdrop {
   }
 }
 
-html[data-anyui-style='glass'] .site-header {
-  &__inner {
-    background: color-mix(in srgb, var(--bg-bright) 58%, transparent);
-    -webkit-backdrop-filter: blur(26px) saturate(2) brightness(1.04);
-    backdrop-filter: blur(26px) saturate(2) brightness(1.04);
-    border-color: color-mix(in srgb, #fff 42%, transparent);
-    box-shadow:
-      inset 0 1px 1px color-mix(in srgb, #fff 60%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #fff 14%, transparent),
-      0 8px 28px -8px var(--shadow-18);
-  }
-
-  &__nav-button.a-button:hover,
-  &__action-button.a-button:hover {
-    background: color-mix(in srgb, #fff 30%, transparent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent);
-  }
-
-  &__nav-button--active.a-button,
-  &__action-button--active.a-button {
-    background: color-mix(in srgb, #fff 44%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #fff 25%, transparent),
-      0 2px 8px var(--shadow-8);
-  }
-}
-
 html[theme='dark'] .site-header {
   &__inner {
     background: color-mix(in srgb, var(--bg-bright) 96%, #fff 4%);
@@ -354,28 +327,27 @@ html[theme='dark'] .site-header {
   }
 }
 
-html[theme='dark'][data-anyui-style='glass'] .site-header {
+html[data-anyui-style='glass'] .site-header {
   &__inner {
-    background: color-mix(in srgb, var(--bg-bright) 52%, transparent);
-    border-color: color-mix(in srgb, #fff 14%, transparent);
-    box-shadow:
-      inset 0 1px 1px color-mix(in srgb, #fff 20%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #fff 6%, transparent),
-      0 8px 28px -8px var(--shadow-30, var(--shadow-18));
+    background: var(--a-surface);
+    background-image: var(--a-surface-sheen, none);
+    -webkit-backdrop-filter: var(--a-surface-backdrop, none);
+    backdrop-filter: var(--a-surface-backdrop, none);
+    border-color: var(--a-surface-border-color);
+    box-shadow: var(--a-surface-highlight), var(--a-shadow-md);
   }
 
   &__nav-button.a-button:hover,
   &__action-button.a-button:hover {
-    background: color-mix(in srgb, #fff 9%, transparent);
+    background: var(--a-item-hover-bg);
+    box-shadow: var(--a-surface-highlight);
   }
 
   &__nav-button--active.a-button,
   &__action-button--active.a-button {
-    background: color-mix(in srgb, #fff 14%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, #fff 9%, transparent),
-      0 2px 8px var(--shadow-20);
+    background: var(--a-item-selected-bg);
+    background-image: var(--a-item-selected-gradient);
+    box-shadow: var(--a-item-selected-highlight), var(--a-item-selected-shadow);
   }
 }
 
@@ -596,7 +568,7 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
   }
 
   a:hover {
-    color: var(--primary);
+    color: var(--a-primary-text);
   }
 
   // The dedicated GitHub entry is mobile/tablet-only (on desktop the navbar
@@ -649,7 +621,7 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
     padding: 5px 14px;
     border-radius: var(--a-radius-full, 999px);
     background: var(--primary-12);
-    color: var(--primary);
+    color: var(--a-primary-text);
     font-size: 13px;
     font-weight: 700;
     margin-bottom: 20px;
@@ -703,8 +675,7 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
     padding: 10px 18px;
     border-radius: var(--a-radius, 14px);
     background: var(--a-surface, var(--bg-bright));
-    -webkit-backdrop-filter: var(--a-surface-backdrop, none);
-    backdrop-filter: var(--a-surface-backdrop, none);
+    background-image: var(--a-control-sheen, none);
     border: 1px solid var(--a-surface-border-color, var(--line));
     box-shadow:
       var(--a-surface-highlight, 0 0 #0000), var(--a-shadow-xs, 0 2px 10px var(--shadow-4));
@@ -800,6 +771,7 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
 .hero-card {
   border-radius: var(--a-radius-xl, 22px);
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -925,6 +897,7 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
   box-sizing: border-box;
   border-radius: var(--a-radius-xl, 22px);
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -1006,24 +979,8 @@ html[theme='dark'][data-anyui-style='glass'] .site-header {
 }
 
 // ------------------------------------------------------------------ dark-mode palette
-// The shared design-system dark tokens target near-black surfaces, which hurts
-// the docs site in two ways:
-//   1. the page bg was too harsh/black — feels oppressive rather than "cute dark",
-//      and the recessed card lift is hard to perceive
-//   2. --text-secondary / --text-placeholder / --line were darker than the card
-//      surface, so secondary copy, labels, dividers, and component text vanished
-// We override only the website's surface/text/line tokens here — not the
-// library's component-facing tokens — so component demos keep their look while
-// the docs chrome and the shared text tokens they inherit become legible.
-//
-// Contrast targets (WCAG AA on the relevant surface):
-//   --text            on --bg-bright #2a2a2d  → ~13:1
-//   --text-secondary  on --bg-bright          → ~6.5:1 (AA for normal text)
-//   --text-placeholder on --bg-semi-light     → ~5.5:1 (AA for placeholder)
-//   --line            on --bg-bright          → visible hairline, not a shadow
-// Page bg #1a1a1d is a soft charcoal — clearly not black, still darker than
-// cards so the floating glass panels read as a distinct elevated layer.
-
+// Lift the page background for long reading sessions. Use the same text
+// and glass tokens as the library so demos match the published theme.
 html[theme='dark'] {
   // surface stack — soft charcoal page (not black) with a clear lift to cards,
   // so floating glass panels read as a distinct layer. Inputs sit between the
@@ -1040,18 +997,9 @@ html[theme='dark'] {
   --bg-readonly: #1e1e21;
   --bg-disabled: #272729;
 
-  // text — lift the whole neutral text ramp so secondary/placeholder/disabled
-  // copy and component text stay legible on the lifted card surfaces. Main text
-  // gets a small bump for parity across the ramp.
-  --text: #ebeef1;
-  --text-80: rgba(235, 238, 241, 0.82);
-  --text-secondary: #a4a7ab;
-  --text-disabled: #73767b;
-  --text-placeholder: #8d9095;
-
-  // hairlines & borders — lighter than the card bg so dividers read as
-  // separators instead of disappearing into the surface.
-  --line: #34343a;
+  &:not(:where([data-anyui-style='glass'])) {
+    --line: #404049;
+  }
   --border: #42424a;
 
   // icon fill + scrollbar — match the lifted neutral ramp
@@ -1060,7 +1008,7 @@ html[theme='dark'] {
 }
 
 // ------------------------------------------------------------------ code blocks
-// shiki dual-theme output (one-light / one-dark-pro); the dark palette is
+// shiki dual-theme output (github-light-high-contrast / github-dark-high-contrast); the dark palette is
 // activated by the site's manual theme toggle
 
 .astro-code {
@@ -1090,7 +1038,7 @@ html[theme='dark'] {
     font-weight: 700;
     letter-spacing: 0.06rem;
     text-transform: uppercase;
-    color: var(--text-placeholder);
+    color: var(--text-secondary);
     user-select: none;
     transition: opacity var(--anim-duration-quick, 120ms) ease;
   }
@@ -1115,7 +1063,7 @@ html[theme='dark'] {
   }
 
   &__copy:hover {
-    color: var(--primary);
+    color: var(--a-primary-text);
     border-color: var(--primary-60);
   }
 
@@ -1123,10 +1071,12 @@ html[theme='dark'] {
     transform: scale(0.92);
   }
 
+  &:focus-within &__copy,
   &:hover &__copy {
     opacity: 1;
   }
 
+  &:focus-within &__lang,
   &:hover &__lang {
     opacity: 0;
   }
@@ -1180,7 +1130,7 @@ html[theme='dark'] {
   // primary, and add a 1px primary border so the chip is crisp on dark cards.
   .prose :not(pre) > code {
     background: var(--primary-14, var(--primary-12));
-    color: var(--primary-l-6, var(--primary));
+    color: var(--a-primary-text);
     border: 1px solid var(--primary-20, var(--primary-18));
   }
 
@@ -1445,7 +1395,7 @@ html[theme='dark'] {
     font-weight: 700;
     letter-spacing: 0.06rem;
     text-transform: uppercase;
-    color: var(--text-placeholder);
+    color: var(--text-secondary);
   }
 
   &__chevron {
@@ -1543,7 +1493,12 @@ html[theme='dark'] {
     margin: 5px 0;
   }
 
-  table {
+  :where(p, li, td) > a {
+    text-decoration: underline;
+    text-underline-offset: 0.17em;
+  }
+
+  table:not(.a-table__inner) {
     width: 100%;
     display: block;
     overflow-x: auto;
@@ -1553,14 +1508,14 @@ html[theme='dark'] {
     font-size: 14px;
   }
 
-  th,
-  td {
+  th:not(.a-table__th),
+  td:not(.a-table__td) {
     text-align: left;
     padding: 8px 12px;
     border-bottom: 1px solid var(--line);
   }
 
-  th {
+  th:not(.a-table__th) {
     color: var(--text-secondary);
     font-size: 12.5px;
     text-transform: uppercase;
@@ -1569,7 +1524,7 @@ html[theme='dark'] {
 
   :not(pre) > code {
     background: var(--primary-8, var(--bg-semi-dark));
-    color: var(--primary);
+    color: var(--a-primary-text);
     border-radius: 6px;
     padding: 2px 7px;
     font-size: 0.86em;
@@ -1669,7 +1624,7 @@ html[theme='dark'] {
     flex: 0 1 auto;
     width: max-content;
     max-width: 100%;
-    min-height: 42px;
+    min-height: var(--a-control-height, 40px);
     height: auto;
     padding-inline: 14px;
     line-height: 1.35;
@@ -1694,7 +1649,7 @@ html[theme='dark'] {
   .preview-frame__demo > .a-progress-button--large:not(.a-progress-button--fill),
   .demo-row > .a-progress-button--large:not(.a-progress-button--fill),
   .demo-col > .a-progress-button--large:not(.a-progress-button--fill) {
-    min-height: 52px;
+    min-height: var(--a-control-height-lg, 48px);
   }
 
   > .a-button:not(.a-button--fill) .a-button__inner,
@@ -1746,6 +1701,12 @@ html[theme='dark'] {
     min-width: 0;
   }
 
+  // Mark pending hydration without fading the server-rendered text.
+  &__render[aria-busy='true'] {
+    cursor: progress;
+    box-shadow: inset 0 2px 0 var(--a-control-accent, var(--primary));
+  }
+
   &__demo:has(> .a-progress-button) {
     display: flex;
     flex-wrap: wrap;
@@ -1775,7 +1736,7 @@ html[theme='dark'] {
     font-weight: 700;
 
     &:hover {
-      color: var(--primary);
+      color: var(--a-primary-text);
       border-color: var(--primary-60);
       filter: none;
     }
@@ -2036,7 +1997,7 @@ html[data-lang='zh'] .localized-doc__pane[data-lang='en'] {
   }
   &[aria-current='page'] {
     background: var(--primary-12);
-    color: var(--primary);
+    color: var(--a-primary-text);
     font-weight: 650;
   }
 }
@@ -2053,7 +2014,7 @@ html[data-lang='zh'] .localized-doc__pane[data-lang='en'] {
     background: var(--primary-8);
   }
   &[aria-current='location'] {
-    color: var(--primary);
+    color: var(--a-primary-text);
     background: var(--primary-8);
   }
   &--nested {
@@ -2083,7 +2044,7 @@ html[data-lang='zh'] .localized-doc__pane[data-lang='en'] {
     font-weight: 600;
     &[aria-pressed='true'] {
       background: var(--primary-12);
-      color: var(--primary);
+      color: var(--a-primary-text);
     }
     &:hover {
       background: var(--primary-8);
@@ -2102,6 +2063,8 @@ html[data-lang='zh'] .localized-doc__pane[data-lang='en'] {
   border: 1px solid var(--a-surface-border-color, var(--line));
   border-radius: var(--a-radius-xl);
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
+  -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   box-shadow: var(--a-shadow-lg);
   color: var(--text);
@@ -2161,10 +2124,10 @@ html.site-menu-open {
   line-height: 1.8;
   margin-bottom: 28px;
 }
-.prose th {
+.prose th:not(.a-table__th) {
   background: var(--primary-8);
 }
-.prose td {
+.prose td:not(.a-table__td) {
   vertical-align: top;
 }
 .prose :not(pre) > code {
@@ -2190,9 +2153,7 @@ html.site-menu-open {
   color: var(--text-secondary);
   font-size: 13px;
 }
-.code-frame:focus-within .code-frame__copy {
-  opacity: 1;
-}
+.prose table:focus-visible,
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
@@ -2274,8 +2235,6 @@ summary:focus-visible,
   }
 }
 
-html[theme='light'] {
-  --text-secondary: #606b78;
-  --text-placeholder: #6f7a86;
+html[theme='light']:not(:where([data-anyui-style='glass'])) {
   --line: #e3e8f0;
 }

@@ -13,14 +13,12 @@
         :aria-current="item.active && currentActive === item.active ? 'page' : undefined"
         @click="(event) => handleNavClick(event, item)"
       >
-        <a-button
-          class="site-header__nav-button"
+        <span
+          class="site-header__nav-button a-button a-button--default a-button--small a-button--round"
           :class="{ 'site-header__nav-button--active': item.active && currentActive === item.active }"
-          size="small"
-          round
         >
-          {{ item.label }}
-        </a-button>
+          <span class="a-button__inner">{{ item.label }}</span>
+        </span>
       </a>
     </nav>
 
@@ -32,13 +30,9 @@
         round
         :icon="dark ? 'ph:moon-bold' : 'ph:sun-bold'"
         :title="dark ? 'Switch to light theme' : 'Switch to dark theme'"
-        :aria-label="dark ? 'Switch to light theme' : 'Switch to dark theme'"
-        role="button"
-        tabindex="0"
+        :aria-label="dark ? 'Dark. Switch to light theme' : 'Light. Switch to dark theme'"
         :aria-pressed="dark"
         @click="toggleDark"
-        @keydown.enter.prevent="toggleDark"
-        @keydown.space.prevent="toggleDark"
       >
         {{ dark ? 'Dark' : 'Light' }}
       </a-button>
@@ -49,13 +43,9 @@
         round
         :icon="glass ? 'ph:drop-bold' : 'ph:square-half-bold'"
         :title="glass ? 'Use solid surfaces' : 'Use glass surfaces'"
-        :aria-label="glass ? 'Use solid surfaces' : 'Use glass surfaces'"
-        role="button"
-        tabindex="0"
+        :aria-label="glass ? 'Glass. Use solid surfaces' : 'Solid. Use glass surfaces'"
         :aria-pressed="glass"
         @click="toggleGlass"
-        @keydown.enter.prevent="toggleGlass"
-        @keydown.space.prevent="toggleGlass"
       >
         {{ glass ? 'Glass' : 'Solid' }}
       </a-button>
@@ -67,11 +57,7 @@
         icon="ph:list-bold"
         title="Open menu"
         aria-label="Open menu"
-        role="button"
-        tabindex="0"
         @click="openMobileNav"
-        @keydown.enter.prevent="openMobileNav"
-        @keydown.space.prevent="openMobileNav"
       />
     </div>
   </div>

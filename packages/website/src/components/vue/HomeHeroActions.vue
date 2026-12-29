@@ -1,14 +1,16 @@
 <template>
   <div class="hero__actions">
     <a href="/docs/getting-started" @click="handleDocsClick">
-      <a-button type="gradient" round icon="ri:arrow-right-line" icon-position="trailing">
-        Get Started
-      </a-button>
+      <span class="a-button a-button--gradient a-button--round a-button--icon a-button--icon-trailing">
+        <span class="a-button__inner">Get Started</span>
+        <Icon icon="ri:arrow-right-line" />
+      </span>
     </a>
     <a href="/testground/" class="hero__action-testground" data-astro-reload>
-      <a-button round icon="ri:flask-line" icon-position="trailing">
-        Open Testground
-      </a-button>
+      <span class="a-button a-button--default a-button--round a-button--icon a-button--icon-trailing">
+        <span class="a-button__inner">Open Testground</span>
+        <Icon icon="ri:flask-line" />
+      </span>
     </a>
   </div>
 
@@ -18,11 +20,7 @@
       size="small"
       round
       :icon="copied ? 'ri:check-line' : 'ri:file-copy-line'"
-      role="button"
-      tabindex="0"
       @click="copyInstall"
-      @keydown.enter.prevent="copyInstall"
-      @keydown.space.prevent="copyInstall"
     >
       {{ copied ? 'Copied' : 'Copy' }}
     </a-button>
@@ -30,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { Icon } from '@iconify/vue';
 import { navigate } from 'astro:transitions/client';
 import { onBeforeUnmount, ref } from 'vue';
 

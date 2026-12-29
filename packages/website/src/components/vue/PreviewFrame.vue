@@ -2,21 +2,27 @@
   <div class="preview-frame">
     <div
       class="preview-frame__render"
+      :aria-busy="pending.size > 0 || undefined"
       :class="{ 'preview-frame__render--stack': previewItems.length > 1 }"
     >
       <template v-if="previewItems.length">
-        <div v-for="item in previewItems" :key="item.key" class="preview-frame__demo">
-          <component :is="item.component" v-if="item.component" />
-          <div v-else class="preview-frame__fallback">
-            <span>{{ t(currentLang, 'preview.unavailable') }}</span>
-          </div>
+        <div
+          v-for="item in previewItems"
+          :key="item.key"
+          class="preview-frame__demo"
+          :inert="pending.has(item.key)"
+        >
+          <component
+            :is="item.component"
+            v-if="item.component && !failed.has(item.key)"
+            @vue:mounted="item.onMounted"
+          />
+          <PreviewError v-else />
         </div>
       </template>
-      <div v-else class="preview-frame__fallback">
-        <span>{{ t(currentLang, 'preview.unavailable') }}</span>
-      </div>
+      <PreviewError v-else />
     </div>
-    <div class="preview-frame__toolbar">
+    <div class="preview-frame__toolbar" :inert="!hydrated">
       <span class="preview-frame__label">{{
         currentLang === 'zh' ? '交互预览 · Vue' : 'Live preview · Vue'
       }}</span>
@@ -24,11 +30,7 @@
         class="preview-frame__toggle"
         size="small"
         round
-        role="button"
-        tabindex="0"
         :aria-expanded="showCode"
-        @keydown.enter.prevent="showCode = !showCode"
-        @keydown.space.prevent="showCode = !showCode"
         :icon="showCode ? 'ph:caret-up-bold' : 'ph:code-bold'"
         @click="showCode = !showCode"
       >
@@ -53,7 +55,7 @@
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, h, ref, shallowRef } from 'vue';
+import { defineAsyncComponent, h, onMounted, reactive, ref, type Component, type VNode } from 'vue';
 
 import registry from '../../.anyui-previews/registry';
 import { t } from '../../i18n/lang';
@@ -74,7 +76,12 @@ const props = withDefaults(
   },
 );
 
-const previewItems = shallowRef<{ key: string; component: any }[]>([]);
+// Astro shows server-rendered controls before each async example hydrates.
+// Make them available to pointer and keyboard users only once listeners exist.
+const pending = reactive(new Set<string>());
+const failed = reactive(new Set<string>());
+const hydrated = ref(false);
+onMounted(() => { hydrated.value = true; });
 const showCode = ref(false);
 const { currentLang } = useSiteLang();
 
@@ -104,14 +111,29 @@ const PreviewLoading = {
 const keys =
   props.previewKeys.length > 0 ? props.previewKeys : props.previewKey ? [props.previewKey] : [];
 
-previewItems.value = keys.map((key) => {
-  const importer = (registry as Record<string, () => Promise<any>>)[key];
+const importers: Partial<Record<string, () => Promise<{ default: Component }>>> = registry;
+const previewItems = keys.map((key) => {
+  const importer = importers[key];
+  if (importer) pending.add(key);
   return {
     key,
+    onMounted(node: VNode) {
+      if (node.type !== PreviewLoading) pending.delete(key);
+    },
     component: importer
       ? defineAsyncComponent({
-          loader: importer,
-          errorComponent: PreviewError,
+          async loader() {
+            try {
+              return await importer();
+            } catch (error) {
+              if (import.meta.env.SSR) throw error;
+              // A failed hydration never mounts Vue's async error component.
+              // Replace the stale server markup with the localized fallback.
+              failed.add(key);
+              pending.delete(key);
+              return PreviewError;
+            }
+          },
           loadingComponent: PreviewLoading,
           delay: 0,
         })

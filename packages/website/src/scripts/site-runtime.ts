@@ -1,3 +1,4 @@
+import { scrollOnKey } from '../../../svelte/src/internal/a11y.js';
 import { prepareHeadings } from './doc-headings';
 
 function applyLanguage(doc: Document, lang: string) {
@@ -93,7 +94,23 @@ window.addEventListener('anyui:lang-change', (event) => {
   );
 });
 
+// Only overflowing documentation tables need an extra keyboard stop.
+const tableSizes = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (target.scrollWidth > target.clientWidth) target.setAttribute('tabindex', '0');
+    else target.removeAttribute('tabindex');
+  }
+});
+const tableSelector = '.prose table:not(.a-table__inner)';
+document.addEventListener('keydown', (event) => {
+  if (event.target instanceof HTMLTableElement && event.target.matches(tableSelector)) {
+    scrollOnKey(event, event.target);
+  }
+});
+
 function initPage() {
+  tableSizes.disconnect();
+  document.querySelectorAll(tableSelector).forEach((table) => tableSizes.observe(table));
   applyLanguage(document, document.documentElement.dataset.lang || 'en');
   prepareCodeBlocks(document);
   labelCopyButtons();
@@ -105,18 +122,59 @@ function initPage() {
 document.addEventListener('astro:page-load', initPage);
 initPage();
 
-// The overview is a browsing index: remember its place when returning via a
-// link. All history traversal and hash navigation stay with Astro's router.
+// On a full load the browser can resolve the fragment before the translated
+// headings have their final IDs. Leave history traversal to the browser.
+const initialUrl = location.href;
+const navigation = performance.getEntriesByType('navigation')[0] as
+  PerformanceNavigationTiming | undefined;
+if (location.hash && navigation?.type !== 'back_forward') {
+  const revealHeading = () =>
+    requestAnimationFrame(() => {
+      if (location.href !== initialUrl) return;
+      let id: string;
+      try {
+        id = decodeURIComponent(location.hash.slice(1));
+      } catch {
+        return;
+      }
+      let heading = document.getElementById(id);
+      if (!heading?.matches('.doc-body :is(h1, h2, h3)')) return;
+      // Earlier Chinese links used suffixed IDs such as #react-1.
+      if (!heading.getClientRects().length && heading.dataset.headingSlug) {
+        heading = document.getElementById(heading.dataset.headingSlug);
+      }
+      if (!heading?.getClientRects().length) return;
+      const rect = heading.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      if (rect.top < inset || rect.bottom > window.innerHeight) {
+        heading.scrollIntoView({ behavior: 'instant' });
+      }
+    });
+  if (document.readyState === 'complete') revealHeading();
+  else window.addEventListener('load', revealHeading, { once: true });
+}
+
+// Remember where the visitor left the component index. Let the router handle
+// history traversal and fragment navigation.
+const isOverview = (pathname: string) => pathname.replace(/\/$/, '') === '/components';
 let overviewPosition = 0;
-let restoreOverview = false;
-document.addEventListener('astro:before-preparation', (event) => {
-  if (event.from.pathname.replace(/\/$/, '') === '/components') overviewPosition = window.scrollY;
-  restoreOverview =
-    event.navigationType !== 'traverse' &&
-    !event.to.hash &&
-    event.to.pathname.replace(/\/$/, '') === '/components';
+document.addEventListener('astro:before-preparation', ({ from, navigationType }) => {
+  if (!isOverview(from.pathname)) return;
+  // Back/forward changes the URL before the old view is swapped. A click
+  // interrupting that traversal must not save the outgoing view a second time.
+  if (navigationType === 'traverse' || isOverview(location.pathname)) {
+    overviewPosition = window.scrollY;
+  }
 });
-document.addEventListener('astro:page-load', () => {
-  if (restoreOverview) window.scrollTo({ top: overviewPosition, behavior: 'instant' });
-  restoreOverview = false;
+document.addEventListener('astro:before-swap', ({ navigationType, to, signal }) => {
+  if (navigationType === 'traverse' || to.hash || !isOverview(to.pathname)) return;
+
+  // A previous transition can still fire page-load during preparation. Restore
+  // only after this swap, once the router has reset the viewport.
+  const top = overviewPosition;
+  document.addEventListener(
+    'astro:after-swap',
+    () => window.scrollTo({ top, behavior: 'instant' }),
+    { once: true, signal },
+  );
 });
