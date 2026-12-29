@@ -2,20 +2,30 @@
   import { Switch } from '@any-design/anyui-svelte';
 
   let enabled = $state(true);
+  let digest = $state(false);
 </script>
 
-<div>
+<div class="demo-settings">
   <div class="demo-block">
-    <div class="demo-block__label">Switch</div>
+    <div class="demo-block__label">Preferences</div>
     <div class="demo-row">
-      <Switch bind:modelValue={enabled} />
-      <span>Enabled: {enabled}</span>
+      <span>Notifications</span>
+      <Switch aria-label="Notifications" bind:modelValue={enabled} />
+    </div>
+    <div class="demo-row">
+      <span>Weekly digest</span>
+      <Switch aria-label="Weekly digest" bind:modelValue={digest} />
     </div>
   </div>
   <div class="demo-block">
-    <div class="demo-block__label">Disabled</div>
+    <div class="demo-block__label">Managed by your team</div>
     <div class="demo-row">
-      <Switch modelValue={true} disabled />
+      <span>Cloud backup</span>
+      <Switch aria-label="Cloud backup" modelValue={true} disabled />
+    </div>
+    <div class="demo-row">
+      <span>Usage reports</span>
+      <Switch aria-label="Usage reports" modelValue={false} disabled />
     </div>
   </div>
 </div>

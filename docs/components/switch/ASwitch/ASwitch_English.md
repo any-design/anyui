@@ -12,14 +12,26 @@ import { Switch } from '@any-design/anyui/vue';
 
 ## Basic usage
 
+Use `aria-label` or `aria-labelledby` to match the accessible name to the visible label. Tab to a switch and press Space or Enter to toggle it. The thumb position also conveys the state.
+
 ```vue
 <template>
-  <ASwitch v-model="enabled" />
+  <div style="width:260px;max-width:100%">
+    <div style="display:flex;align-items:center;justify-content:space-between;min-height:44px">
+      <span>Notifications</span>
+      <ASwitch v-model="enabled" aria-label="Notifications" />
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;min-height:44px">
+      <span>Weekly digest</span>
+      <ASwitch v-model="digest" aria-label="Weekly digest" />
+    </div>
+  </div>
 </template>
 
 <script setup>
 import { ref } from 'vue';
 const enabled = ref(true);
+const digest = ref(false);
 </script>
 ```
 
@@ -27,18 +39,20 @@ const enabled = ref(true);
 
 ### Disabled
 
-Use `disabled` to show a read-only switch that cannot be toggled.
+Use `disabled` for settings managed by an administrator.
 
 ```vue
 <template>
-  <ASwitch v-model="enabled" disabled />
+  <div style="width:260px;max-width:100%">
+    <div style="display:flex;align-items:center;justify-content:space-between;min-height:44px">
+      <span>Cloud backup</span>
+      <ASwitch :model-value="true" disabled aria-label="Cloud backup" />
+    </div>
+  </div>
 </template>
-
-<script setup>
-import { ref } from 'vue';
-const enabled = ref(true);
-</script>
 ```
+
+In [liquid glass](/docs/tokens#liquid-glass), static highlights define the track and thumb. On touch screens the target is 44 × 44px. Allow at least 44px between the centers of stacked switches.
 
 ## Props
 
