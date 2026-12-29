@@ -6,8 +6,8 @@
         <a-avatar :src="avatarSrc" :size="AvatarSize.XLarge" round />
         <a-avatar :src="avatarSrc" :size="AvatarSize.Large" />
         <a-avatar :src="avatarSrc" :width="40" />
-        <a-avatar :src="avatarIconSrc" width="50px" round />
-        <a-avatar :src="avatarIconSrc" :size="AvatarSize.XSmall" />
+        <a-avatar :src="avatarSrc" width="50px" round />
+        <a-avatar :src="avatarSrc" :size="AvatarSize.XSmall" />
       </div>
     </div>
     <div class="demo-block">
@@ -26,6 +26,5 @@
 <script setup lang="ts">
 import { AvatarSize } from '@/packages/avatar';
 
-const avatarSrc = `${import.meta.env.BASE_URL}logo.png`;
-const avatarIconSrc = `${import.meta.env.BASE_URL}favicon.png`;
+const avatarSrc = `${import.meta.env.BASE_URL}favicon.png`;
 </script>

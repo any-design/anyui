@@ -26,7 +26,7 @@
           onClick={() => (lastClicked = 'sync')}
         >
           {#snippet media()}<Icon icon="uil:sync" />{/snippet}
-          {#snippet actions()}<Button size="small">Configure</Button>{/snippet}
+          {#snippet actions()}<Button size="small" onClick={() => (lastClicked = 'configure')}>Configure</Button>{/snippet}
         </Item>
         <Item
           title="Danger zone"

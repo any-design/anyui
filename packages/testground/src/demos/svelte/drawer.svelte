@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Button, Drawer } from '@any-design/anyui-svelte';
+  import { Button, Dialog, Drawer } from '@any-design/anyui-svelte';
 
+  let details = $state(false);
   let defaultVisible = $state(false);
   let glassVisible = $state(false);
   let nomaskVisible = $state(false);
@@ -28,6 +29,8 @@
       <li>Item three</li>
     </ul>
     <div class="drawer-demo__actions">
+      <Button size="small" onClick={() => (details = true)}>Details</Button>
+      <Dialog bind:modelValue={details} title="Drawer details">The drawer stays open underneath.</Dialog>
       <Button size="small" onClick={() => (defaultVisible = false)}>Close</Button>
     </div>
   </div>

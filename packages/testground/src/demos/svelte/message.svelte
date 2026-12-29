@@ -3,7 +3,10 @@
   import type { MessageType } from '@any-design/anyui-svelte';
 
   const popup = (type: MessageType) => {
-    message({ type, content: `This is a ${type} message` });
+    message({
+      type,
+      content: type === 'error' ? 'The file QuarterlyTransactionSummarySeptember.xlsx exceeds the 10 MB limit.' : type,
+    });
   };
 
   const popupRound = () => {

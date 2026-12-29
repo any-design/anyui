@@ -1,10 +1,6 @@
 <template>
   <div class="tg" data-testid="testground-root">
-    <div class="tg__backdrop">
-      <span></span>
-      <span></span>
-      <span></span>
-    </div>
+    <div class="tg__backdrop" aria-hidden="true"></div>
 
     <aside class="tg-sidebar">
       <div class="tg-sidebar__brand">
@@ -12,10 +8,15 @@
         <span class="version">v{{ version }}</span>
       </div>
       <div class="tg-sidebar__search">
-        <input v-model="keyword" type="text" placeholder="Search components..." />
+        <input
+          v-model="keyword"
+          type="text"
+          aria-label="Search components"
+          placeholder="Search components..."
+        />
       </div>
       <nav class="tg-sidebar__nav">
-        <div
+        <a
           v-for="entry in filteredEntries"
           :key="entry.id"
           :class="{
@@ -24,7 +25,8 @@
           }"
           data-testid="component-nav-item"
           :data-component-id="entry.id"
-          @click="select(entry.id)"
+          :href="`#${entry.id}`"
+          :aria-current="entry.id === selectedId ? 'page' : undefined"
         >
           <span>{{ entry.title }}</span>
           <span class="badges">
@@ -32,8 +34,18 @@
             <span v-if="entry.react" class="dot dot--react"></span>
             <span v-if="entry.svelte" class="dot dot--svelte"></span>
           </span>
-        </div>
+        </a>
       </nav>
+      <select
+        class="tg-sidebar__picker"
+        aria-label="Select component"
+        :value="selectedId"
+        @change="select(($event.target as HTMLSelectElement).value)"
+      >
+        <option v-for="entry in registry" :key="entry.id" :value="entry.id">
+          {{ entry.title }}
+        </option>
+      </select>
       <div class="tg-sidebar__footer">
         <span>Any Design</span>
         <div class="tg-sidebar__links">
@@ -51,41 +63,48 @@
           selected?.title ?? 'Welcome'
         }}</span>
         <div class="tg-topbar__group">
-          <span
+          <button
+            type="button"
             v-for="framework in FRAMEWORKS"
             :key="framework"
             :class="['tg-chip', `tg-chip--${framework}`, { 'tg-chip--on': enabled[framework] }]"
             :data-testid="`framework-toggle-${framework}`"
             :data-enabled="enabled[framework]"
+            :aria-pressed="enabled[framework]"
+            :disabled="enabled[framework] && activeFrameworks.length === 1"
             @click="toggleFramework(framework)"
           >
             <span class="dot"></span>
             {{ FRAMEWORK_LABELS[framework] }}
-          </span>
+          </button>
         </div>
         <div class="tg-topbar__group">
-          <span
+          <button
+            type="button"
             :class="['tg-chip', { 'tg-chip--on': dark }]"
             data-testid="theme-toggle"
             :data-enabled="dark"
+            :aria-pressed="dark"
             @click="dark = !dark"
           >
             <Icon :icon="dark ? 'ph:moon-bold' : 'ph:sun-bold'" />
             {{ dark ? 'Dark' : 'Light' }}
-          </span>
-          <span
+          </button>
+          <button
+            type="button"
             :class="['tg-chip', { 'tg-chip--on': glass }]"
             data-testid="glass-toggle"
             :data-enabled="glass"
+            :aria-pressed="glass"
             @click="glass = !glass"
           >
             <Icon icon="ph:drop-bold" />
             Glass
-          </span>
+          </button>
         </div>
       </header>
 
-      <div class="tg-content">
+      <div class="tg-content" tabindex="0" role="region" aria-label="Component examples">
         <div
           v-if="selected"
           :key="selected.id"
@@ -128,10 +147,20 @@
 
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue';
-import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  type Component,
+  onMounted,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
 
 import { version } from '../../../package.json';
 
+import DemoUnavailable from './islands/DemoUnavailable.vue';
 import ReactIsland from './islands/ReactIsland.vue';
 import SvelteIsland from './islands/SvelteIsland.vue';
 import { FRAMEWORKS, registry, type DemoEntry, type Framework } from './registry';
@@ -157,7 +186,10 @@ const enabled = reactive<Record<Framework, boolean>>({
 const filteredEntries = computed(() => {
   const search = keyword.value.trim().toLowerCase();
   if (!search) return registry;
-  return registry.filter((entry) => entry.id.toLowerCase().includes(search));
+  return registry.filter(
+    (entry) =>
+      entry.id.toLowerCase().includes(search) || entry.title.toLowerCase().includes(search),
+  );
 });
 
 const selected = computed<DemoEntry | undefined>(() =>
@@ -170,7 +202,12 @@ const vueDemoCache = new Map<string, ReturnType<typeof defineAsyncComponent>>();
 
 const vueDemoFor = (entry: DemoEntry) => {
   if (!vueDemoCache.has(entry.id)) {
-    vueDemoCache.set(entry.id, defineAsyncComponent(entry.vue!));
+    vueDemoCache.set(entry.id, defineAsyncComponent(async () => {
+      const mod = await entry.vue!().catch(() => null);
+      if (mod) return mod.default as Component;
+      vueDemoCache.delete(entry.id);
+      return DemoUnavailable;
+    }));
   }
   return vueDemoCache.get(entry.id);
 };
@@ -188,10 +225,14 @@ const toggleFramework = (framework: Framework) => {
 };
 
 const persistPrefs = () => {
-  localStorage.setItem(
-    PREFS_KEY,
-    JSON.stringify({ dark: dark.value, glass: glass.value, enabled: { ...enabled } }),
-  );
+  try {
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify({ dark: dark.value, glass: glass.value, enabled: { ...enabled } }),
+    );
+  } catch {
+    // Keep the current session usable when storage is unavailable.
+  }
 };
 
 const restorePrefs = () => {
@@ -228,6 +269,15 @@ watch(glass, (value) => {
 
 watch(enabled, persistPrefs);
 
+const applyHash = () => {
+  const id = window.location.hash.replace(/^#/, '');
+  if (id && registry.some((entry) => entry.id === id)) {
+    selectedId.value = id;
+  } else if (registry.length) {
+    selectedId.value = registry[0].id;
+  }
+};
+
 onMounted(() => {
   restorePrefs();
   document.documentElement.setAttribute('theme', dark.value ? 'dark' : 'light');
@@ -235,15 +285,8 @@ onMounted(() => {
     document.documentElement.setAttribute('data-anyui-style', 'glass');
   }
 
-  const applyHash = () => {
-    const id = window.location.hash.replace(/^#/, '');
-    if (id && registry.some((entry) => entry.id === id)) {
-      selectedId.value = id;
-    } else if (registry.length) {
-      selectedId.value = registry[0].id;
-    }
-  };
   applyHash();
   window.addEventListener('hashchange', applyHash);
 });
+onBeforeUnmount(() => window.removeEventListener('hashchange', applyHash));
 </script>

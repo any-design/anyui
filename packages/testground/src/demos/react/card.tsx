@@ -28,8 +28,8 @@ export default function CardDemo() {
       <div className="demo-block">
         <div className="demo-block__label">Clean</div>
         <div className="demo-row">
-          <Card width={180} clean footer={<p>This is a footer</p>}>
-            <p>This is a clean card</p>
+          <Card width={180} clean footer={<p className="demo-card-caption">Coastal light</p>}>
+            <div className="demo-card-cover" aria-hidden="true" />
           </Card>
         </div>
       </div>

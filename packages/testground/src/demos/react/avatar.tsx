@@ -1,7 +1,6 @@
 import { Avatar } from '@any-design/anyui-react';
 
-const SRC = `${import.meta.env.BASE_URL}logo.png`;
-const ICON_SRC = `${import.meta.env.BASE_URL}favicon.png`;
+const SRC = `${import.meta.env.BASE_URL}favicon.png`;
 
 export default function AvatarDemo() {
   return (
@@ -12,8 +11,8 @@ export default function AvatarDemo() {
           <Avatar src={SRC} size="xlarge" />
           <Avatar src={SRC} size="large" />
           <Avatar src={SRC} size="medium" />
-          <Avatar src={ICON_SRC} size="small" />
-          <Avatar src={ICON_SRC} size="xsmall" />
+          <Avatar src={SRC} size="small" />
+          <Avatar src={SRC} size="xsmall" />
         </div>
       </div>
       <div className="demo-block">
@@ -21,7 +20,7 @@ export default function AvatarDemo() {
         <div className="demo-row">
           <Avatar src={SRC} size="large" round />
           <Avatar src={SRC} width={40} />
-          <Avatar src={ICON_SRC} width="50px" round />
+          <Avatar src={SRC} width="50px" round />
         </div>
       </div>
       <div className="demo-block">

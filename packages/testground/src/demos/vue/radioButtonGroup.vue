@@ -15,10 +15,20 @@
         <a-radio-button-group :items="items" size="large"></a-radio-button-group>
       </div>
     </div>
+    <div class="demo-block">
+      <div class="demo-block__label">Standalone</div>
+      <div class="demo-row" role="radiogroup" aria-label="Plan">
+        <a-radio-button label="Personal" :value="0" :selected="plan === 0" @click="plan = $event.value" />
+        <a-radio-button label="Team" :value="1" :selected="plan === 1" disabled @click="plan = $event.value" />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+
+const plan = ref<number>();
 const items = [
   {
     label: 'Button 1',

@@ -12,8 +12,8 @@
       <div class="demo-block__label">Round &amp; Custom Color</div>
       <div class="demo-row">
         <a-tag round>round</a-tag>
-        <a-tag color="#1faeff">custom color</a-tag>
-        <a-tag round color="#e52e71" bgColor="#ffe2ec">custom bg</a-tag>
+        <a-tag color="var(--a-primary-text)">custom color</a-tag>
+        <a-tag round color="#9e164b" bgColor="#ffe2ec">custom bg</a-tag>
       </div>
     </div>
   </div>

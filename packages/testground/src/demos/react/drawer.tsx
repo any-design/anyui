@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button, Drawer } from '@any-design/anyui-react';
+import { Button, Dialog, Drawer } from '@any-design/anyui-react';
 
 export default function DrawerDemo() {
+  const [details, setDetails] = useState(false);
   const [defaultVisible, setDefaultVisible] = useState(false);
   const [glassVisible, setGlassVisible] = useState(false);
   const [nomaskVisible, setNomaskVisible] = useState(false);
@@ -32,6 +33,10 @@ export default function DrawerDemo() {
             <li>Item three</li>
           </ul>
           <div className="drawer-demo__actions">
+            <Button size="small" onClick={() => setDetails(true)}>Details</Button>
+            <Dialog modelValue={details} title="Drawer details" onUpdateModelValue={setDetails}>
+              The drawer stays open underneath.
+            </Dialog>
             <Button size="small" onClick={() => setDefaultVisible(false)}>
               Close
             </Button>

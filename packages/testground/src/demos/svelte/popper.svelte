@@ -59,11 +59,13 @@
   .popper-card {
     padding: 12px 16px;
     border-radius: var(--a-radius, 14px);
-    background: var(--a-surface, var(--bg-bright));
+    background: var(--a-surface-control, var(--bg-bright));
+    -webkit-backdrop-filter: var(--a-surface-backdrop, none);
+    backdrop-filter: var(--a-surface-backdrop, none);
     border: 1px solid var(--line);
     box-shadow: var(--a-shadow-md, 0 4px 10px var(--shadow-5), 0 12px 28px -8px var(--shadow-10));
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--a-font-size-sm, 13px);
     line-height: 1.5;
     max-width: 240px;
   }
@@ -71,7 +73,7 @@
   .popper-card strong {
     display: block;
     margin-bottom: 4px;
-    font-size: 13px;
+    font-size: var(--a-font-size-sm, 13px);
     font-weight: 700;
   }
 

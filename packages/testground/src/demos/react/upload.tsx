@@ -7,6 +7,11 @@ const statuses: UploadStatus[] = ['default', 'uploading', 'error', 'success'];
 export default function UploadDemo() {
   const [status, setStatus] = useState<UploadStatus>('default');
   const [fileName, setFileName] = useState('');
+  const [count, setCount] = useState(0);
+  const onUpload = (file: File) => {
+    setFileName(file.name);
+    setCount((value) => value + 1);
+  };
   return (
     <div>
       <div className="demo-block">
@@ -29,12 +34,15 @@ export default function UploadDemo() {
               uploading={<span>Uploading</span>}
               error={<span>Error</span>}
               success={<span>Success</span>}
-              onUpload={(file: File) => setFileName(file.name)}
+              onUpload={onUpload}
             >
               <span>Click or drop a file</span>
             </Upload>
           </div>
-          <span>Last file: {fileName || '(none)'}</span>
+          <span aria-live="polite">Last file: {fileName || 'none'} ({count})</span>
+          <div style={{ width: 200, height: 80 }}>
+            <Upload status="success" disabled success="Uploaded" dragging="Drop file" onUpload={onUpload} />
+          </div>
         </div>
       </div>
     </div>

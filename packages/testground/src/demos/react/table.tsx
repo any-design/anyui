@@ -32,7 +32,7 @@ export default function TableDemo() {
               column.key === 'status' ? (
                 <span
                   style={{
-                    color: String(value) === 'active' ? 'var(--success)' : 'var(--warn)',
+                    color: String(value) === 'active' ? 'var(--a-success-text, var(--success))' : 'var(--a-warn-text, var(--warn))',
                     fontWeight: 600,
                   }}
                 >

@@ -37,8 +37,8 @@
   <div class="demo-block">
     <div class="demo-block__label">Icons</div>
     <div class="demo-row">
-      <Button type="primary" icon="eva:alert-circle-fill" />
-      <Button type="primary" icon="eva:alert-circle-fill" round />
+      <Button type="primary" aria-label="Show alert" icon="eva:alert-circle-fill" />
+      <Button type="primary" aria-label="Show details" icon="eva:alert-circle-fill" round />
       <Button type="primary" icon="eva:alert-circle-fill">Leading</Button>
       <Button type="primary" icon="eva:alert-circle-fill" iconPosition="trailing">Trailing</Button>
     </div>

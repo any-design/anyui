@@ -28,7 +28,7 @@ export default function VirtualListDemo() {
                   justifyContent: 'center',
                   background: 'var(--primary-8, rgba(0, 0, 0, 0.04))',
                   border: '1px solid var(--primary-12, rgba(0, 0, 0, 0.08))',
-                  color: 'var(--primary)',
+                  color: 'var(--a-primary-text, var(--primary))',
                   fontSize: 14,
                   boxSizing: 'border-box',
                 }}

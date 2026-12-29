@@ -30,6 +30,7 @@ export default function SelectDemo() {
         <div className="demo-block__label">Variants</div>
         <div className="demo-col">
           <Select items={items} placeholder="Round" round />
+          <Select items={items} placeholder="Small" size="small" />
           <Select items={items} placeholder="Large" size="large" />
           <Select items={items} placeholder="Disabled" disabled />
         </div>

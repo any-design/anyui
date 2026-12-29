@@ -5,19 +5,19 @@ const cellStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'var(--primary)',
+  background: 'var(--a-primary-fill, var(--primary))',
   color: 'var(--text-btn)',
 };
 
 const sideStyle: CSSProperties = {
   ...cellStyle,
   background: 'var(--bg-light)',
-  color: 'var(--primary)',
+  color: 'var(--a-primary-text, var(--primary))',
 };
 
 const contentInnerStyle: CSSProperties = {
   ...cellStyle,
-  background: 'var(--primary-80)',
+  background: 'var(--a-info-fill, var(--info))',
   width: '100%',
   height: '100%',
 };

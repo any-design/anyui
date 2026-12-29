@@ -18,6 +18,7 @@ const itemHeightGetter = (item: DemoItem) => item.height;
 
 const scrollStyle: CSSProperties = {
   position: 'relative',
+  boxSizing: 'border-box',
   width: '100%',
   maxHeight: 360,
   overflowY: 'auto',
@@ -36,11 +37,11 @@ const cardStyle: CSSProperties = {
   justifyContent: 'space-between',
   padding: '12px 14px',
   borderRadius: 14,
-  background: 'linear-gradient(140deg, var(--primary), var(--secondary))',
+  background: 'linear-gradient(140deg, var(--a-primary-fill), var(--a-secondary-fill))',
   color: 'var(--text-btn, #fff)',
 };
 
-const indexStyle: CSSProperties = { fontSize: 12, fontWeight: 700, opacity: 0.72 };
+const indexStyle: CSSProperties = { fontSize: 12, fontWeight: 700 };
 const labelStyle: CSSProperties = { fontSize: 15, fontWeight: 600, letterSpacing: '0.04rem' };
 
 export default function MasonryDemo() {
@@ -48,7 +49,7 @@ export default function MasonryDemo() {
     <div>
       <div className="demo-block">
         <div className="demo-block__label">Fit columns</div>
-        <div style={scrollStyle}>
+        <div style={scrollStyle} role="group" tabIndex={0} aria-label="Fit columns">
           <Masonry items={items} itemHeightGetter={itemHeightGetter} colWidth={150} gap={14} fit>
             {(item: DemoItem) => (
               <div style={{ ...cardStyle, height: (item as DemoItem).height }}>
@@ -61,8 +62,8 @@ export default function MasonryDemo() {
       </div>
       <div className="demo-block">
         <div className="demo-block__label">Fixed 2 columns</div>
-        <div style={scrollStyle}>
-          <Masonry items={items} itemHeightGetter={itemHeightGetter} col={2} colWidth={150} gap={14}>
+        <div style={scrollStyle} role="group" tabIndex={0} aria-label="Fixed columns">
+          <Masonry items={items} itemHeightGetter={itemHeightGetter} col={2} colWidth={120} gap={14}>
             {(item: DemoItem) => (
               <div style={{ ...cardStyle, height: item.height }}>
                 <span style={indexStyle}>{item.id + 1}</span>

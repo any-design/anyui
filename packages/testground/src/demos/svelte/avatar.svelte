@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Avatar } from '@any-design/anyui-svelte';
 
-  const src = `${import.meta.env.BASE_URL}logo.png`;
-  const iconSrc = `${import.meta.env.BASE_URL}favicon.png`;
+  const src = `${import.meta.env.BASE_URL}favicon.png`;
 </script>
 
 <div>
@@ -12,8 +11,8 @@
       <Avatar {src} size="xlarge" />
       <Avatar {src} size="large" />
       <Avatar {src} size="medium" />
-      <Avatar src={iconSrc} size="small" />
-      <Avatar src={iconSrc} size="xsmall" />
+      <Avatar src={src} size="small" />
+      <Avatar src={src} size="xsmall" />
     </div>
   </div>
   <div class="demo-block">
@@ -21,7 +20,7 @@
     <div class="demo-row">
       <Avatar {src} size="large" round />
       <Avatar {src} width={40} />
-      <Avatar src={iconSrc} width="56px" round />
+      <Avatar src={src} width="56px" round />
     </div>
   </div>
   <div class="demo-block">

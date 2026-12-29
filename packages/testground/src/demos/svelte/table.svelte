@@ -31,8 +31,8 @@
           {#if column.key === 'status'}
             <span
               style="color: {String(value) === 'active'
-                ? 'var(--success)'
-                : 'var(--warn)'}; font-weight: 600;"
+                ? 'var(--a-success-text, var(--success))'
+                : 'var(--a-warn-text, var(--warn))'}; font-weight: 600;"
             >
               {String(value)}
             </span>

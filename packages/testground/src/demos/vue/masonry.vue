@@ -2,7 +2,7 @@
   <div>
     <div class="demo-block">
       <div class="demo-block__label">Fit columns</div>
-      <div class="masonry-scroll">
+      <div class="masonry-scroll" role="group" tabindex="0" aria-label="Fit columns">
         <a-masonry
           :items="items"
           :item-height-getter="itemHeightGetter"
@@ -22,12 +22,12 @@
     </div>
     <div class="demo-block">
       <div class="demo-block__label">Fixed 2 columns</div>
-      <div class="masonry-scroll">
+      <div class="masonry-scroll" role="group" tabindex="0" aria-label="Fixed columns">
         <a-masonry
           :items="items"
           :item-height-getter="itemHeightGetter"
           :col="2"
-          :col-width="150"
+          :col-width="120"
           :gap="14"
         >
           <template #default="{ data }">
@@ -61,6 +61,7 @@ const itemHeightGetter = (item: DemoItem) => item.height;
 <style lang="scss" scoped>
 .masonry-scroll {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   max-height: 360px;
   overflow-y: auto;
@@ -80,7 +81,7 @@ const itemHeightGetter = (item: DemoItem) => item.height;
   justify-content: space-between;
   padding: 12px 14px;
   border-radius: var(--a-radius, 14px);
-  background: linear-gradient(140deg, var(--primary), var(--secondary));
+  background: linear-gradient(140deg, var(--a-primary-fill), var(--a-secondary-fill));
   color: var(--text-btn, #fff);
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
@@ -89,7 +90,6 @@ const itemHeightGetter = (item: DemoItem) => item.height;
   &__index {
     font-size: 12px;
     font-weight: 700;
-    opacity: 0.72;
   }
   &__label {
     font-size: 15px;

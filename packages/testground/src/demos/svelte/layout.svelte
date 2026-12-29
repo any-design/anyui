@@ -36,14 +36,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--primary, #7388e6);
+    background: var(--a-primary-fill, var(--primary));
     color: var(--text-btn, #fff);
   }
   .layout-demo :global(.a-side) {
-    background-color: var(--bg-light, #f3f4fa);
-    color: var(--primary, #7388e6);
+    background: var(--bg-light, #f3f4fa);
+    color: var(--a-primary-text, var(--primary));
   }
   .layout-demo :global(.a-content) {
-    background-color: var(--primary-80, rgba(115, 136, 230, 0.8));
+    background: var(--a-info-fill, var(--info));
   }
 </style>

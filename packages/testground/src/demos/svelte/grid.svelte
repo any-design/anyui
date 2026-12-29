@@ -41,7 +41,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--primary);
+    background: var(--a-primary-fill, var(--primary));
     color: var(--text-btn);
     font-weight: 700;
   }

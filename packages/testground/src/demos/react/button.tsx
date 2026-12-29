@@ -46,8 +46,8 @@ export default function ButtonDemo() {
       <div className="demo-block">
         <div className="demo-block__label">Icons</div>
         <div className="demo-row">
-          <Button type="primary" icon="eva:alert-circle-fill" />
-          <Button type="primary" icon="eva:alert-circle-fill" round />
+          <Button type="primary" aria-label="Show alert" icon="eva:alert-circle-fill" />
+          <Button type="primary" aria-label="Show details" icon="eva:alert-circle-fill" round />
           <Button type="primary" icon="eva:alert-circle-fill">
             Leading
           </Button>

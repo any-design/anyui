@@ -3,7 +3,7 @@
     <div class="demo-block">
       <div class="demo-block__label">Fixed Height</div>
       <div class="demo-row">
-        <a-scroll-area :height="220" scroll-fade class="scroll-demo">
+        <a-scroll-area aria-label="Rows" :height="220" scroll-fade class="scroll-demo">
           <div v-for="row in rows" :key="row" class="scroll-demo__row">Row {{ row }}</div>
         </a-scroll-area>
       </div>
@@ -11,7 +11,7 @@
     <div class="demo-block">
       <div class="demo-block__label">Horizontal</div>
       <div class="demo-row">
-        <a-scroll-area
+        <a-scroll-area aria-label="Items"
           :height="80"
           horizontal
           :scroll-fade="{ size: 28, reveal: 72 }"
@@ -26,7 +26,7 @@
     <div class="demo-block">
       <div class="demo-block__label">ScrollFade Wrapper</div>
       <div class="demo-row">
-        <a-scroll-fade height="160" size="36" class="scroll-demo">
+        <a-scroll-fade aria-label="Fading rows" height="160" size="36" class="scroll-demo">
           <div v-for="row in rows" :key="`fade-${row}`" class="scroll-demo__row">
             Fade row {{ row }}
           </div>

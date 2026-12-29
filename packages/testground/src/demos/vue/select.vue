@@ -18,6 +18,7 @@
       <div class="demo-block__label">Variants</div>
       <div class="demo-col">
         <a-select :items="items" round placeholder="Round"></a-select>
+        <a-select :items="items" size="small" placeholder="Small"></a-select>
         <a-select :items="items" size="large" placeholder="Large"></a-select>
         <a-select :items="items" disabled placeholder="Disabled"></a-select>
       </div>

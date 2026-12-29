@@ -21,7 +21,7 @@ import type { MessageType } from '@/packages/message/types';
 const popup = (type: MessageType) => {
   message({
     type,
-    content: type,
+    content: type === 'error' ? 'The file QuarterlyTransactionSummarySeptember.xlsx exceeds the 10 MB limit.' : type,
   });
 };
 

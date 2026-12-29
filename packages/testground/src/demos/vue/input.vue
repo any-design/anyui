@@ -5,6 +5,8 @@
       <div class="demo-row">
         <a-input placeholder="Default"></a-input>
         <a-input placeholder="Round" round></a-input>
+        <a-input placeholder="Small" size="small"></a-input>
+        <a-input placeholder="Large" size="large"></a-input>
         <a-input placeholder="With Icon">
           <template #prefix>
             <Icon icon="ri:search-2-line" />

@@ -22,9 +22,9 @@
           </template>
         </a-card>
         <a-card clean>
-          <p>This is a clean card</p>
+          <div class="demo-card-cover" aria-hidden="true"></div>
           <template #footer>
-            <p>This is a footer</p>
+            <p class="demo-card-caption">Coastal light</p>
           </template>
         </a-card>
       </div>

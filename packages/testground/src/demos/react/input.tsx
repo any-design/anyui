@@ -10,6 +10,8 @@ export default function InputDemo() {
         <div className="demo-col">
           <Input placeholder="Default" />
           <Input placeholder="Round" round />
+          <Input placeholder="Small" size="small" />
+          <Input placeholder="Large" size="large" />
           <Input placeholder="Disabled" disabled />
         </div>
       </div>

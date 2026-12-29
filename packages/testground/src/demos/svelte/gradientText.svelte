@@ -13,7 +13,7 @@
   <div class="demo-block">
     <div class="demo-block__label">Custom</div>
     <div class="demo-row">
-      <GradientText gradient="linear-gradient(90deg, #f6d365, #fda085)">
+      <GradientText gradient="linear-gradient(90deg, var(--a-warn-text), var(--a-danger-text))">
         Custom gradient
       </GradientText>
       <GradientText size={24}>Large text</GradientText>

@@ -30,6 +30,7 @@
     <div class="demo-block__label">Variants</div>
     <div class="demo-col">
       <Select {items} round placeholder="Round" />
+      <Select {items} size="small" placeholder="Small" />
       <Select {items} size="large" placeholder="Large" />
       <Select {items} disabled placeholder="Disabled" />
     </div>

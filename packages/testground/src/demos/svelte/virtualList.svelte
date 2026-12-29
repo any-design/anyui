@@ -18,11 +18,9 @@
     <div class="virtual-container" style="height: 320px;">
       <VirtualList {items}>
         {#snippet children(item)}
-          {#if item}
-            <div class="virtual-item" style="height: {item.height}px;">
-              {item.index} ({item.height}px)
-            </div>
-          {/if}
+          <div class="virtual-item" style="height: {item.height}px;">
+            {item.index} ({item.height}px)
+          </div>
         {/snippet}
       </VirtualList>
     </div>
@@ -35,9 +33,9 @@
     overflow-y: auto;
   }
   .virtual-item {
-    background-color: var(--primary-8, rgba(115, 136, 230, 0.08));
+    background: var(--primary-8, rgba(115, 136, 230, 0.08));
     border: 1px solid var(--primary-12, rgba(115, 136, 230, 0.12));
-    color: var(--primary, #7388e6);
+    color: var(--a-primary-text, var(--primary));
     font-size: 14px;
     display: flex;
     align-items: center;

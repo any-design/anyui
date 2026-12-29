@@ -35,7 +35,7 @@ export default function ScrollAreaDemo() {
       <div className="demo-block">
         <div className="demo-block__label">Fixed Height</div>
         <div className="demo-row">
-          <ScrollArea height={220} scrollFade style={boxStyle}>
+          <ScrollArea aria-label="Rows" height={220} scrollFade style={boxStyle}>
             {rows.map((row) => (
               <div key={row} style={rowStyle}>
                 Row {row}
@@ -47,7 +47,7 @@ export default function ScrollAreaDemo() {
       <div className="demo-block">
         <div className="demo-block__label">Horizontal</div>
         <div className="demo-row">
-          <ScrollArea height={80} horizontal scrollFade={{ size: 28, reveal: 72 }} style={{ ...boxStyle, width: 420 }}>
+          <ScrollArea aria-label="Items" height={80} horizontal scrollFade={{ size: 28, reveal: 72 }} style={{ ...boxStyle, width: 420 }}>
             <div style={stripStyle}>
               {Array.from({ length: 24 }, (_, index) => (
                 <div key={index} style={chipStyle}>
@@ -61,7 +61,7 @@ export default function ScrollAreaDemo() {
       <div className="demo-block">
         <div className="demo-block__label">ScrollFade Wrapper</div>
         <div className="demo-row">
-          <ScrollFade height={160} size={36} style={boxStyle}>
+          <ScrollFade aria-label="Fading rows" height={160} size={36} style={boxStyle}>
             {rows.map((row) => (
               <div key={`fade-${row}`} style={rowStyle}>
                 Fade row {row}

@@ -21,13 +21,13 @@
       <div class="demo-block__label">Multiple</div>
       <div class="demo-row">
         <a-accordion v-model="multi" mode="multiple" round style="flex: 1; max-width: 420px">
-          <a-accordion-item :value="1" title="First section">
+          <a-accordion-item title="First section">
             Several panels can stay open at the same time.
           </a-accordion-item>
-          <a-accordion-item :value="2" title="Second section">
+          <a-accordion-item title="Second section">
             Toggle each independently.
           </a-accordion-item>
-          <a-accordion-item :value="3" title="Third section">
+          <a-accordion-item title="Third section">
             Rounded corners via the round prop.
           </a-accordion-item>
         </a-accordion>
@@ -40,5 +40,5 @@
 import { ref } from 'vue';
 
 const single = ref(1);
-const multi = ref([1]);
+const multi = ref([0]);
 </script>

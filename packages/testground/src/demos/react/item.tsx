@@ -23,7 +23,7 @@ export default function ItemDemo() {
               description="Your preferences follow you on every device, even offline. Changes are merged automatically when you reconnect."
               clickable
               media={<Icon icon="uil:sync" />}
-              actions={<Button size="small">Configure</Button>}
+              actions={<Button size="small" onClick={() => setLastClicked('configure')}>Configure</Button>}
               onClick={() => setLastClicked('sync')}
             />
             <Item

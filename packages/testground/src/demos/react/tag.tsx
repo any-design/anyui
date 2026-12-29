@@ -15,8 +15,8 @@ export default function TagDemo() {
         <div className="demo-block__label">Round &amp; Custom Color</div>
         <div className="demo-row">
           <Tag round>round</Tag>
-          <Tag color="#1faeff">custom color</Tag>
-          <Tag bgColor="#ffe2ec" color="#e52e71" round>
+          <Tag color="var(--a-primary-text)">custom color</Tag>
+          <Tag bgColor="#ffe2ec" color="#9e164b" round>
             custom bg
           </Tag>
         </div>

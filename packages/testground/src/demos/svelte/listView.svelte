@@ -10,7 +10,7 @@
     <div class="demo-col" style="height: 180px;">
       <ListView itemHeight="54px">
         <ListViewItem label="Avatar" onClick={() => (lastClicked = 'Avatar')}>
-          <Button type="primary" size="small">View</Button>
+          <Button type="primary" size="small" onClick={() => (lastClicked = 'View')}>View</Button>
         </ListViewItem>
         <ListViewItem label="Nickname" onClick={() => (lastClicked = 'Nickname')}>
           <span>AnyUI</span>

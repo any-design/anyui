@@ -20,7 +20,8 @@
 <div>
   <div class="demo-block">
     <div class="demo-block__label">Fit columns</div>
-    <div class="masonry-scroll">
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scrolling) -->
+    <div class="masonry-scroll" role="group" tabindex="0" aria-label="Fit columns">
       <Masonry {items} {itemHeightGetter} colWidth={150} gap={14} fit>
         {#snippet children(item)}
           <div class="masonry-card" style:height={item.height + 'px'}>
@@ -33,8 +34,9 @@
   </div>
   <div class="demo-block">
     <div class="demo-block__label">Fixed 2 columns</div>
-    <div class="masonry-scroll">
-      <Masonry {items} {itemHeightGetter} col={2} colWidth={150} gap={14}>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scrolling) -->
+    <div class="masonry-scroll" role="group" tabindex="0" aria-label="Fixed columns">
+      <Masonry {items} {itemHeightGetter} col={2} colWidth={120} gap={14}>
         {#snippet children(item)}
           <div class="masonry-card" style:height={item.height + 'px'}>
             <span class="masonry-card__index">{item.id + 1}</span>
@@ -49,6 +51,7 @@
 <style>
   .masonry-scroll {
     position: relative;
+    box-sizing: border-box;
     width: 100%;
     max-height: 360px;
     overflow-y: auto;
@@ -66,13 +69,12 @@
     justify-content: space-between;
     padding: 12px 14px;
     border-radius: 14px;
-    background: linear-gradient(140deg, var(--primary), var(--secondary));
+    background: linear-gradient(140deg, var(--a-primary-fill), var(--a-secondary-fill));
     color: var(--text-btn, #fff);
   }
   .masonry-card__index {
     font-size: 12px;
     font-weight: 700;
-    opacity: 0.72;
   }
   .masonry-card__label {
     font-size: 15px;

@@ -35,17 +35,17 @@
   height: 220px;
 }
 .a-layout-inner {
-  background-color: var(--primary);
+  background: var(--a-primary-fill, var(--primary));
   color: var(--text-btn);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .a-side {
-  background-color: var(--bg-light);
-  color: var(--primary);
+  background: var(--bg-light);
+  color: var(--a-primary-text, var(--primary));
 }
 .a-content {
-  background-color: var(--primary-80);
+  background: var(--a-info-fill, var(--info));
 }
 </style>

@@ -35,9 +35,9 @@
     <div class="demo-block__label">Clean</div>
     <div class="demo-row">
       <Card clean width={180}>
-        <p>This is a clean card</p>
+        <div class="demo-card-cover" aria-hidden="true"></div>
         {#snippet footer()}
-          <p>This is a footer</p>
+          <p class="demo-card-caption">Coastal light</p>
         {/snippet}
       </Card>
     </div>

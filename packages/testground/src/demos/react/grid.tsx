@@ -16,7 +16,7 @@ const swatchStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'var(--primary)',
+  background: 'var(--a-primary-fill, var(--primary))',
   color: 'var(--text-btn)',
   fontWeight: 700,
 };

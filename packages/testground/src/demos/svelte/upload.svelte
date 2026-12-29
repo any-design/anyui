@@ -4,8 +4,10 @@
   let status = $state('default');
   let lastFile = $state('');
 
+  let count = $state(0);
   const onUpload = (file: File) => {
-    lastFile = file?.name ?? '';
+    lastFile = file.name;
+    count++;
   };
 </script>
 
@@ -39,7 +41,13 @@
           {/snippet}
         </Upload>
       </div>
-      <span>Last file: {lastFile || 'none'}</span>
+      <span aria-live="polite">Last file: {lastFile || 'none'} ({count})</span>
+      <div style="width: 200px; height: 80px;">
+        <Upload status="success" disabled {onUpload}>
+          {#snippet success()}Uploaded{/snippet}
+          {#snippet dragging()}Drop file{/snippet}
+        </Upload>
+      </div>
     </div>
   </div>
 </div>

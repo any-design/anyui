@@ -15,7 +15,7 @@ export default function GradientTextDemo() {
       <div className="demo-block">
         <div className="demo-block__label">Custom Gradient</div>
         <div className="demo-row">
-          <GradientText size="24px" gradient="linear-gradient(90deg, #ff8a00, #e52e71)">
+          <GradientText size="24px" gradient="linear-gradient(90deg, var(--a-warn-text), var(--a-danger-text))">
             Custom Gradient
           </GradientText>
         </div>

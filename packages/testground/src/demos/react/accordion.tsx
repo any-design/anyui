@@ -3,7 +3,7 @@ import { Accordion, AccordionItem } from '@any-design/anyui-react';
 
 export default function AccordionDemo() {
   const [single, setSingle] = useState<string | number | undefined>(1);
-  const [multi, setMulti] = useState<Array<string | number>>([1]);
+  const [multi, setMulti] = useState<Array<string | number>>([0]);
   return (
     <div>
       <div className="demo-block">
@@ -27,13 +27,13 @@ export default function AccordionDemo() {
         <div className="demo-block__label">Multiple</div>
         <div className="demo-row">
           <Accordion modelValue={multi} mode="multiple" round onUpdateModelValue={setMulti} style={{ flex: 1, maxWidth: 420 }}>
-            <AccordionItem value={1} title="First section">
+            <AccordionItem title="First section">
               Several panels can stay open at the same time.
             </AccordionItem>
-            <AccordionItem value={2} title="Second section">
+            <AccordionItem title="Second section">
               Toggle each independently.
             </AccordionItem>
-            <AccordionItem value={3} title="Third section">
+            <AccordionItem title="Third section">
               Rounded corners via the round prop.
             </AccordionItem>
           </Accordion>

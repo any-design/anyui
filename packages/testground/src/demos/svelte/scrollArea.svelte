@@ -10,7 +10,7 @@
   <div class="demo-block">
     <div class="demo-block__label">Fixed Height</div>
     <div class="demo-row">
-      <ScrollArea height={220} scrollFade class="scroll-demo">
+      <ScrollArea aria-label="Rows" height={220} scrollFade class="scroll-demo">
         {#each rows as row (row)}
           <div class="scroll-demo__row">Row {row}</div>
         {/each}
@@ -20,7 +20,7 @@
   <div class="demo-block">
     <div class="demo-block__label">Horizontal</div>
     <div class="demo-row">
-      <ScrollArea height={80} horizontal scrollFade={fadeOptions} class="scroll-demo scroll-demo--wide">
+      <ScrollArea aria-label="Items" height={80} horizontal scrollFade={fadeOptions} class="scroll-demo scroll-demo--wide">
         <div class="scroll-demo__strip">
           {#each cols as col (col)}
             <div class="scroll-demo__chip">Item {col}</div>
@@ -32,7 +32,7 @@
   <div class="demo-block">
     <div class="demo-block__label">ScrollFade Wrapper</div>
     <div class="demo-row">
-      <ScrollFade height={160} size={36} class="scroll-demo">
+      <ScrollFade aria-label="Fading rows" height={160} size={36} class="scroll-demo">
         {#each rows as row (row)}
           <div class="scroll-demo__row">Fade row {row}</div>
         {/each}

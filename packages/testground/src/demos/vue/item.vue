@@ -27,7 +27,7 @@
               <Icon icon="uil:sync" />
             </template>
             <template #actions>
-              <a-button size="small">Configure</a-button>
+              <a-button size="small" @click="handleClick('configure')">Configure</a-button>
             </template>
           </a-item>
           <a-item

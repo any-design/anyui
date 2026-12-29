@@ -4,13 +4,20 @@ import type { MessageType } from '@any-design/anyui-react';
 const types: MessageType[] = ['default', 'info', 'success', 'warning', 'error'];
 
 export default function MessageDemo() {
+  const popup = (type: MessageType) => {
+    message({
+      type,
+      content: type === 'error' ? 'The file QuarterlyTransactionSummarySeptember.xlsx exceeds the 10 MB limit.' : type,
+    });
+  };
+
   return (
     <div>
       <div className="demo-block">
         <div className="demo-block__label">Popup Messages</div>
         <div className="demo-row">
           {types.map((type) => (
-            <Button key={type} size="small" onClick={() => message({ type, content: type })}>
+            <Button key={type} size="small" onClick={() => popup(type)}>
               {type}
             </Button>
           ))}

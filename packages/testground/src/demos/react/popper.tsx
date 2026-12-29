@@ -4,12 +4,14 @@ import { Button, Popper } from '@any-design/anyui-react';
 
 const cardStyle: React.CSSProperties = {
   padding: '12px 16px',
-  borderRadius: 14,
-  background: 'var(--a-surface, var(--bg-bright))',
+  borderRadius: 'var(--a-radius, 14px)',
+  background: 'var(--a-surface-control, var(--bg-bright))',
+  WebkitBackdropFilter: 'var(--a-surface-backdrop, none)',
+  backdropFilter: 'var(--a-surface-backdrop, none)',
   border: '1px solid var(--line)',
   boxShadow: 'var(--a-shadow-md, 0 4px 10px var(--shadow-5), 0 12px 28px -8px var(--shadow-10))',
   color: 'var(--text)',
-  fontSize: 13,
+  fontSize: 'var(--a-font-size-sm, 13px)',
   lineHeight: 1.5,
   maxWidth: 240,
 };
@@ -17,7 +19,7 @@ const cardStyle: React.CSSProperties = {
 const titleStyle: React.CSSProperties = {
   display: 'block',
   marginBottom: 4,
-  fontSize: 13,
+  fontSize: 'var(--a-font-size-sm, 13px)',
   fontWeight: 700,
 };
 

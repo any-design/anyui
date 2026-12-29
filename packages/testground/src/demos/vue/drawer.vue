@@ -19,7 +19,9 @@
           <li>Item three</li>
         </ul>
         <div class="drawer-demo__actions">
+          <a-button size="small" @click="details = true">Details</a-button>
           <a-button size="small" @click="defaultVisible = false">Close</a-button>
+          <a-dialog v-model="details" title="Drawer details">The drawer stays open underneath.</a-dialog>
         </div>
       </div>
     </a-drawer>
@@ -56,6 +58,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+const details = ref(false);
 const defaultVisible = ref(false);
 const glassVisible = ref(false);
 const nomaskVisible = ref(false);

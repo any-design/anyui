@@ -1,22 +1,24 @@
+import { useState } from 'react';
 import { Button, ListView, ListViewItem } from '@any-design/anyui-react';
 
-const rows = (
-  <>
-    <ListViewItem label="Avatar">
-      <Button type="primary" size="small">
-        View
-      </Button>
-    </ListViewItem>
-    <ListViewItem label="Nickname">
-      <span>AnyUI</span>
-    </ListViewItem>
-    <ListViewItem label="Email">
-      <span>anyui@pwp.sh</span>
-    </ListViewItem>
-  </>
-);
-
 export default function ListViewDemo() {
+  const [lastClicked, setLastClicked] = useState('');
+  const rows = (
+    <>
+      <ListViewItem label="Avatar" onClick={() => setLastClicked('Avatar')}>
+        <Button type="primary" size="small" onClick={() => setLastClicked('View')}>
+          View
+        </Button>
+      </ListViewItem>
+      <ListViewItem label="Nickname">
+        <span>AnyUI</span>
+      </ListViewItem>
+      <ListViewItem label="Email">
+        <span>anyui@pwp.sh</span>
+      </ListViewItem>
+    </>
+  );
+
   return (
     <div>
       <div className="demo-block">
@@ -35,6 +37,7 @@ export default function ListViewDemo() {
           {rows}
         </ListView>
       </div>
+      <span>Last clicked: {lastClicked || 'none'}</span>
     </div>
   );
 }
