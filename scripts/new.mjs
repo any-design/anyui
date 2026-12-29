@@ -9,6 +9,7 @@ const templateDir = path.resolve(__dirname, './templates');
 const packagesTarget = path.resolve(__dirname, '../packages/vue/src/packages');
 const testgroundPath = path.resolve(__dirname, '../packages/testground/src/demos/vue');
 const vueIndexPath = path.resolve(__dirname, '../packages/vue/src/index.ts');
+const resolverPath = path.resolve(__dirname, '../packages/vue/src/packages/resolver/index.ts');
 const frameworkGeneratorPath = path.resolve(__dirname, './generate-framework-packages.mjs');
 
 const collectTemplates = () => {
@@ -49,43 +50,31 @@ const assertValidComponentName = (componentName) => {
   }
 };
 
-const writeNewFile = (filePath, content) => {
-  if (fs.existsSync(filePath)) {
-    throw new Error(`Refusing to overwrite existing file: ${filePath}`);
+const insert = (content, marker, insertion, before = false) => {
+  if (!content.includes(marker)) {
+    throw new Error(`Cannot find scaffold insertion point: ${marker.trim()}`);
   }
-  fs.writeFileSync(filePath, content, { encoding: 'utf-8' });
+  return content.replace(marker, before ? insertion + marker : marker + insertion);
 };
 
-const insertUniqueBefore = (content, marker, insertion) => {
-  if (content.includes(insertion.trim())) {
-    return content;
-  }
-  return content.replace(marker, `${insertion}${marker}`);
-};
-
-const insertUniqueAfter = (content, marker, insertion) => {
-  if (content.includes(insertion.trim())) {
-    return content;
-  }
-  return content.replace(marker, `${marker}${insertion}`);
-};
+const readSource = (filePath) => fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
 
 const updateVueIndex = ({ componentName, exportName, packageFolderName }) => {
-  let content = fs.readFileSync(vueIndexPath, 'utf8');
-  content = insertUniqueBefore(
+  let content = readSource(vueIndexPath);
+  content = insert(
     content,
-    'import Layout, { Header, Content, Footer, Side } from \'./packages/layout\';',
+    "import Layout, { Header, Content, Footer, Side } from './packages/layout';",
     `import ${exportName} from './packages/${packageFolderName}';\n`,
+    true,
   );
-  content = insertUniqueAfter(content, 'const defaultComponentList = [\n', `  ${exportName},\n`);
-  content = insertUniqueAfter(content, 'export {\n', `  ${exportName},\n  ${exportName} as ${componentName},\n`);
-  fs.writeFileSync(vueIndexPath, content, { encoding: 'utf-8' });
+  content = insert(content, 'const defaultComponentList = [\n', `  ${exportName},\n`);
+  return insert(content, 'export {\n', `  ${exportName},\n  ${exportName} as ${componentName},\n`);
 };
 
 const updateFrameworkGenerator = ({ exportName }) => {
-  let content = fs.readFileSync(frameworkGeneratorPath, 'utf8');
+  let content = readSource(frameworkGeneratorPath);
   const manifestEntry = `  '${exportName}',\n`;
-  content = insertUniqueBefore(content, '];\n\nconst kebab', manifestEntry);
+  content = insert(content, 'const components = [\n', manifestEntry);
 
   const reactComponent = `
 export const ${exportName} = forwardRef<HTMLDivElement, AnyUIReactProps>(function ${exportName}(_props, _ref) {
@@ -93,8 +82,12 @@ export const ${exportName} = forwardRef<HTMLDivElement, AnyUIReactProps>(functio
 });
 
 `;
-  content = insertUniqueBefore(content, 'export const buildInstaller = (componentList: React.ComponentType<any>[]) => componentList;\n', reactComponent);
-  fs.writeFileSync(frameworkGeneratorPath, content, { encoding: 'utf-8' });
+  return insert(
+    content,
+    'export const buildInstaller = (componentList: React.ComponentType<any>[]) => componentList;\n',
+    reactComponent,
+    true,
+  );
 };
 
 const createComponent = async () => {
@@ -108,15 +101,29 @@ const createComponent = async () => {
   let packageFolderName = exportName;
   packageFolderName = packageFolderName[0].toLowerCase() + packageFolderName.slice(1);
   const packageFolderPath = path.resolve(packagesTarget, `./${packageFolderName}`);
-  if (!fs.existsSync(packageFolderPath)) {
-    fs.mkdirSync(packageFolderPath, { recursive: true });
+  const files = [
+    [path.resolve(packageFolderPath, `${componentName}.vue`), rendered.component],
+    [path.resolve(packageFolderPath, 'index.ts'), rendered.index],
+    [path.resolve(testgroundPath, `${packageFolderName}.vue`), rendered.testground],
+  ];
+  const resolver = readSource(resolverPath);
+  if (resolver.includes(`'${componentName}'`)) {
+    throw new Error(`Component already exported: ${componentName}`);
   }
-  writeNewFile(path.resolve(packageFolderPath, `./${componentName}.vue`), rendered.component);
-  writeNewFile(path.resolve(packageFolderPath, './index.ts'), rendered.index);
-  writeNewFile(path.resolve(testgroundPath, `./${packageFolderName}.vue`), rendered.testground);
-  updateVueIndex({ componentName, exportName, packageFolderName });
-  updateFrameworkGenerator({ exportName });
-  console.log(`Created ${componentName}. Run pnpm run generate after porting the React/Svelte implementation if needed.`);
+  for (const [filePath] of files) {
+    if (fs.existsSync(filePath)) throw new Error(`Refusing to overwrite existing file: ${filePath}`);
+  }
+  const edits = [
+    [vueIndexPath, updateVueIndex({ componentName, exportName, packageFolderName })],
+    [resolverPath, insert(resolver, 'const componentNames = new Set([\n', `  '${componentName}',\n`)],
+    [frameworkGeneratorPath, updateFrameworkGenerator({ exportName })],
+  ];
+  for (const [filePath, content] of files) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content, { flag: 'wx' });
+  }
+  for (const [filePath, content] of edits) fs.writeFileSync(filePath, content, 'utf8');
+  console.log(`Created ${componentName}. Implement the matching React and Svelte components before release.`);
 };
 
 await createComponent();

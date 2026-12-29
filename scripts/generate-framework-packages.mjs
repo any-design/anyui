@@ -9,7 +9,10 @@ const reactSrcDir = path.resolve(rootDir, './packages/react/src');
 const svelteSrcDir = path.resolve(rootDir, './packages/svelte/src');
 const svelteComponentsDir = path.resolve(svelteSrcDir, './components');
 
+// These components have standalone source files in both framework packages.
+const standaloneComponents = ['Badge', 'Breadcrumb', 'InputNumber', 'Autocomplete', 'Skeleton'];
 const components = [
+  ...standaloneComponents,
   'Accordion',
   'AccordionItem',
   'Alert',
@@ -83,6 +86,7 @@ const components = [
 ];
 
 const defaultRegisteredComponents = [
+  ...standaloneComponents,
   'Button',
   'Card',
   'Checkbox',
@@ -126,9 +130,37 @@ const kebab = (name) =>
 
 const className = (name) => `a-${kebab(name)}`;
 
-const writeFile = async (filePath, content) => {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, `${content.trim()}\n`, { encoding: 'utf-8' });
+// The packages also contain maintained implementations. Inspect every target
+// before writing any file so a conflicting template cannot leave a partial tree.
+const outputs = new Map();
+const planFile = (filePath, content) => {
+  outputs.set(filePath, `${content.trim()}\n`);
+};
+
+const writeOutputs = async () => {
+  const conflicts = [];
+  const changes = [];
+  for (const [filePath, content] of outputs) {
+    let existing;
+    try {
+      existing = await fs.readFile(filePath, 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (existing === content) continue;
+    if (existing !== undefined) conflicts.push(path.relative(rootDir, filePath));
+    changes.push([filePath, content]);
+  }
+  if (conflicts.length && !process.argv.slice(2).includes('--overwrite')) {
+    throw new Error(
+      `Refusing to overwrite ${conflicts.length} existing files, including ${conflicts.slice(0, 3).join(', ')}. ` +
+      'Review the maintained sources before using --overwrite in an isolated checkout.',
+    );
+  }
+  for (const [filePath, content] of changes) {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, content, 'utf8');
+  }
 };
 
 const typeSource = `
@@ -162,6 +194,11 @@ export const PREDEFINED_SIZE: Record<AvatarSize, number> = {
   [AvatarSize.Small]: 24,
   [AvatarSize.XSmall]: 16,
 };
+
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
 
 export interface AChatMessage {
   id: string | number;
@@ -365,6 +402,9 @@ export type AScrollFadeConfig = boolean | AScrollFadeOptions;
 `;
 
 const reactSource = `
+import { FormItemContext } from './formItemContext';
+${standaloneComponents.map((name) => `import { ${name} } from './components/${name}';`).join('\n')}
+export { ${standaloneComponents.join(', ')} };
 import React, {
   Fragment,
   createContext,
@@ -1442,15 +1482,7 @@ type FormContextValue = {
   clearField?: (field: string) => Promise<void>;
 };
 
-type FormItemContextValue = {
-  field?: string;
-  clearSignal: number;
-  notifyChange: () => void;
-  notifyBlur: () => void;
-};
-
 const FormContext = createContext<FormContextValue>({});
-const FormItemContext = createContext<FormItemContextValue | undefined>(undefined);
 const ListViewContext = createContext<{ type?: string; itemHeight?: string | number }>({});
 
 export const Form = forwardRef<any, AnyUIReactProps>(function Form({ children, className, modelValue, rules, layout = 'default', labelWidth = '20%', ...rest }, ref) {
@@ -1561,11 +1593,18 @@ export const FormItem = forwardRef<HTMLDivElement, AnyUIReactProps>(function For
   const valid = Boolean(isValid) && !invalid && (formValidation?.isValid !== false);
   const message = invalidMessage || formValidation?.message || '';
   const itemRules = fieldName ? form.rules?.[fieldName] : undefined;
+  const [validationRequest, setValidationRequest] = useState(0);
+  const handledRequest = useRef(0);
+  useLayoutEffect(() => {
+    if (validationRequest === handledRequest.current) return;
+    handledRequest.current = validationRequest;
+    if (fieldName) void form.validateField?.(fieldName);
+  }, [validationRequest, fieldName, form.validateField]);
   const notifyChange = () => {
-    if (fieldName && itemRules?.some((item) => item.triggerType === 'change')) window.setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item) => item.triggerType === 'change')) setValidationRequest((request) => request + 1);
   };
   const notifyBlur = () => {
-    if (fieldName && itemRules?.some((item) => item.triggerType === 'blur')) window.setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item) => item.triggerType === 'blur')) setValidationRequest((request) => request + 1);
   };
   const clearSignal = (fieldName ? form.clearSignals?.[fieldName] ?? 0 : 0) + (form.clearAllSignal ?? 0);
   return (
@@ -5778,7 +5817,7 @@ Object.assign(svelteTemplates, {
 `,
   FormItem: `
 <script lang="ts">
-  import { getContext, setContext } from 'svelte';
+  import { getContext, setContext, tick } from 'svelte';
   import { derived, writable } from 'svelte/store';
   let {
     label = '',
@@ -5809,10 +5848,10 @@ Object.assign(svelteTemplates, {
   const message = $derived(invalidMessage || formValidation?.message || '');
   const itemRules = $derived(fieldName ? form.rules?.[fieldName] : undefined);
   const notifyChange = () => {
-    if (fieldName && itemRules?.some((item: any) => item.triggerType === 'change')) setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item: any) => item.triggerType === 'change')) void tick().then(() => form.validateField?.(fieldName));
   };
   const notifyBlur = () => {
-    if (fieldName && itemRules?.some((item: any) => item.triggerType === 'blur')) setTimeout(() => form.validateField?.(fieldName));
+    if (fieldName && itemRules?.some((item: any) => item.triggerType === 'blur')) void tick().then(() => form.validateField?.(fieldName));
   };
   const clearSignalStore = derived([clearSignalsStore, clearAllSignalStore, fieldStore], ([$clearSignals, $clearAllSignal, $field]) =>
     ($field ? $clearSignals[$field] ?? 0 : 0) + $clearAllSignal,
@@ -8923,30 +8962,29 @@ export default {
 };
 `;
 
-const generateReact = async () => {
-  await writeFile(path.resolve(reactSrcDir, './types.ts'), typeSource);
-  await writeFile(path.resolve(reactSrcDir, './index.tsx'), reactSource);
+const generateReact = () => {
+  planFile(path.resolve(reactSrcDir, './types.ts'), typeSource);
+  planFile(path.resolve(reactSrcDir, './index.tsx'), reactSource);
 };
 
-const generateSvelte = async () => {
-  await fs.rm(svelteComponentsDir, { recursive: true, force: true });
-  await fs.mkdir(svelteComponentsDir, { recursive: true });
-  await writeFile(path.resolve(svelteSrcDir, './types.ts'), typeSource);
-  await writeFile(path.resolve(svelteSrcDir, './message.ts'), svelteMessageSource);
-  await writeFile(path.resolve(svelteSrcDir, './toast.ts'), svelteToastSource);
-  await writeFile(path.resolve(svelteSrcDir, './confirmModal.ts'), svelteConfirmModalSource);
-  await writeFile(path.resolve(svelteSrcDir, './loadingMask.ts'), svelteLoadingMaskSource);
-  await writeFile(path.resolve(svelteSrcDir, './svelte-shims.d.ts'), svelteShimSource);
-  await Promise.all(
-    [...components, ...svelteInternalComponents].map((name) =>
-      writeFile(
-        path.resolve(svelteComponentsDir, `./${name}.svelte`),
-        svelteTemplates[name] || svelteGenericComponent(name),
-      ),
-    ),
-  );
-  await writeFile(path.resolve(svelteSrcDir, './index.ts'), svelteIndexSource);
+const generateSvelte = () => {
+  planFile(path.resolve(svelteSrcDir, './types.ts'), typeSource);
+  planFile(path.resolve(svelteSrcDir, './message.ts'), svelteMessageSource);
+  planFile(path.resolve(svelteSrcDir, './toast.ts'), svelteToastSource);
+  planFile(path.resolve(svelteSrcDir, './confirmModal.ts'), svelteConfirmModalSource);
+  planFile(path.resolve(svelteSrcDir, './loadingMask.ts'), svelteLoadingMaskSource);
+  planFile(path.resolve(svelteSrcDir, './svelte-shims.d.ts'), svelteShimSource);
+  for (const name of [...components, ...svelteInternalComponents]) {
+    if (standaloneComponents.includes(name)) continue;
+    planFile(
+      path.resolve(svelteComponentsDir, `./${name}.svelte`),
+      svelteTemplates[name] || svelteGenericComponent(name),
+    );
+  }
+  planFile(path.resolve(svelteSrcDir, './index.ts'), svelteIndexSource);
 };
 
-await Promise.all([generateReact(), generateSvelte()]);
+generateReact();
+generateSvelte();
+await writeOutputs();
 console.log('Generated React and Svelte packages from the AnyUI component manifest.');
