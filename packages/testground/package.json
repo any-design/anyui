@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./tsconfig.svelte.json",
     "serve": "vite preview",
     "clean": "rimraf ../website/dist/testground",
     "test:e2e": "pnpm --dir ../.. run test:e2e",
@@ -21,5 +22,19 @@
     "react-dom": "^19.2.7",
     "svelte": "^5.56.4",
     "vue": "^3.5.35"
+  },
+  "devDependencies": {
+    "@fontsource-variable/quicksand": "^6.0.1",
+    "@iconify-json/eva": "^1.2.3",
+    "@iconify-json/fluent": "^1.2.63",
+    "@iconify-json/ic": "^1.2.4",
+    "@iconify-json/iconoir": "^1.2.12",
+    "@iconify-json/mdi": "^1.2.3",
+    "@iconify-json/ph": "^1.2.2",
+    "@iconify-json/quill": "^1.2.4",
+    "@iconify-json/ri": "^1.2.10",
+    "@iconify-json/si-glyph": "^1.2.2",
+    "@iconify-json/uil": "^1.2.4",
+    "svelte-check": "4.8.2"
   }
 }

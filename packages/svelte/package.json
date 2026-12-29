@@ -13,10 +13,13 @@
     "clean": "rimraf ../../dist/svelte",
     "lint": "tsc -p tsconfig.json --noEmit",
     "lint-fix": "tsc -p tsconfig.json --noEmit",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && svelte-check --tsconfig ./tsconfig.json"
   },
   "peerDependencies": {
     "@iconify/svelte": "^5.2.1",
     "svelte": "^5.56.4"
+  },
+  "devDependencies": {
+    "svelte-check": "4.8.2"
   }
 }

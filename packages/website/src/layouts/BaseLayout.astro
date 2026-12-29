@@ -15,6 +15,7 @@ import {
   type SchemaType,
 } from '../data/seo';
 
+import '@fontsource-variable/jetbrains-mono';
 import '../styles/site.scss';
 
 interface MenuGroupItem {
@@ -113,14 +114,6 @@ const criticalThemeCss =
     <meta name="twitter:image:alt" content={SITE.image.alt} />
     {jsonLd.map((item) => <script is:inline type="application/ld+json" set:html={JSON.stringify(item)} />)}
     <ClientRouter fallback="swap" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=optional"
-      media="print"
-      onload="this.media='all'"
-    />
     <script is:inline>
       (() => {
         try {

@@ -5,7 +5,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import react from '@vitejs/plugin-react';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
-import gfont from 'vite-plugin-gfont';
+import { demoIcons } from './demoIcons.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const vueSrc = path.resolve(__dirname, '../vue/src');
@@ -14,20 +14,13 @@ const svelteSrc = path.resolve(__dirname, '../svelte/src');
 const websiteTestgroundDist = path.resolve(__dirname, '../website/dist/testground');
 
 export default defineConfig({
+  define: { __ANYUI_DEMO_ICONS__: JSON.stringify(demoIcons) },
   base: '/testground/',
   plugins: [
     vue(),
     // scope the react plugin to react demos so it never touches vue/svelte sources
     react({ include: [/demos[\\/]react[\\/].*\.tsx?$/] }),
     svelte(),
-    gfont({
-      fonts: [
-        {
-          family: 'Quicksand',
-          styles: [400, 500, 600, 700],
-        },
-      ],
-    }),
   ],
   resolve: {
     alias: {

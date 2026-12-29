@@ -9,14 +9,16 @@
     "build:website": "astro build && pnpm --filter @any-design/anyui-testground exec vite build",
     "serve": "astro preview",
     "clean": "rimraf dist",
-    "typecheck": "astro check && vue-tsc --noEmit -p tsconfig.json"
+    "typecheck": "astro check && vue-tsc --noEmit -p tsconfig.json && tsc -p tsconfig.worker.json"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
-    "@astrojs/svelte": "^9.0.1",
-    "@astrojs/vue": "^7.0.2",
-    "astro": "^7.3.1",
-    "shiki": "4.4.3",
-    "wrangler": "^4.129.0"
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/svelte": "^9.1.6",
+    "@astrojs/vue": "^7.1.6",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "astro": "^7.4.13",
+    "shiki": "4.6.0",
+    "wrangler": "^4.177.0"
   }
 }

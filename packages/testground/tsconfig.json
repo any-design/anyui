@@ -3,6 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vite/client"],
     "paths": {
       "@/*": ["../vue/src/*"],
@@ -11,5 +12,5 @@
       "@any-design/anyui-svelte": ["../svelte/src/index.ts"]
     }
   },
-  "include": ["src/**/*", "vite.config.ts"]
+  "include": ["src/**/*", "vite.config.ts", "e2e/**/*.ts", "playwright.config.ts"]
 }

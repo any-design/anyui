@@ -1,9 +1,11 @@
 packages:
   - packages/*
 overrides:
-  esbuild: 0.28.1
+  css-what@>=2.0.0 <8.1.0: ^8.1.0
+  domutils@>=1.0.0 <=4.0.2: ^4.1.0
+  esbuild: 0.28.2
   # CVE-2026-73646 and the later source map advisory require >=8.5.23.
-  postcss: ^8.5.28
+  postcss: ^8.5.33
 onlyBuiltDependencies:
   - '@parcel/watcher'
   - esbuild

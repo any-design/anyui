@@ -10,14 +10,14 @@
 // that key and each preview chunk only loads when its island hydrates
 // (client:visible).
 //
-// The doc import path `@any-design/anyui/vue` (slash) is rewritten to the real
-// package name `@any-design/anyui-vue` (dash) so Vite's alias resolves it.
+// Both explicit imports and auto-imported tags resolve to the same Vue source
+// files so a single preview does not import the whole plugin.
 //
 // Blocks without a <template> (pure `import` snippets) are skipped — they
 // aren't renderable.
 
 import { readdirSync, readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 interface VueBlock {
@@ -43,14 +43,41 @@ function extractVueBlocks(md: string): string[] {
   return blocks;
 }
 
-// Rewrite the slash-style doc import paths to the real (dash) package names so
-// Vite's resolve aliases pick them up. Only the vue path is needed for previews
-// but rewrite react/svelte too for safety.
+// Share this map with the template auto-import resolver in astro.config.mjs.
+const vuePackages = resolve(__dirname, '../../../vue/src/packages');
+export const componentFiles = new Map(
+  readdirSync(vuePackages, { recursive: true, encoding: 'utf8' })
+    .filter((file) => /^A[A-Z].*\.vue$/.test(basename(file)))
+    .map((file) => [basename(file, '.vue'), '@/packages/' + file.replaceAll('\\', '/')]),
+);
+
+const services = new Set(['message', 'toast', 'confirmModal', 'loadingMask']);
+
+// The plugin entrypoint registers every component. Split simple named imports
+// in generated previews only. Keep the package alias for types or unknown APIs.
+function rewriteVueImport(original: string, names: string): string {
+  const imports: string[] = [];
+  for (const binding of names.split(',').map((part) => part.trim()).filter(Boolean)) {
+    const match = /^(\w+)(?:\s+as\s+(\w+))?$/.exec(binding);
+    if (!match) return original;
+    const [, name, alias] = match;
+    if (services.has(name)) {
+      imports.push(`import { ${binding} } from '@/packages/${name}';`);
+    } else {
+      const file = componentFiles.get('A' + name) ?? componentFiles.get(name);
+      if (!file) return original;
+      imports.push(`import ${alias || name} from '${file}';`);
+    }
+  }
+  return imports.join('\n');
+}
+
 function rewriteImports(code: string): string {
   return code
     .replace(/@any-design\/anyui\/vue/g, '@any-design/anyui-vue')
     .replace(/@any-design\/anyui\/react/g, '@any-design/anyui-react')
-    .replace(/@any-design\/anyui\/svelte/g, '@any-design/anyui-svelte');
+    .replace(/@any-design\/anyui\/svelte/g, '@any-design/anyui-svelte')
+    .replace(/^import\s*\{([^{}]+)\}\s*from\s*['"]@any-design\/anyui-vue['"];?/gm, rewriteVueImport);
 }
 
 // Slugs whose examples render overlays (dialogs, drawers, popups, masks…).

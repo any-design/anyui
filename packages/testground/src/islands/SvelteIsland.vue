@@ -1,31 +1,42 @@
 <template>
-  <div ref="el" class="svelte-island"></div>
+  <DemoUnavailable v-if="failed" />
+  <div v-else ref="el" class="svelte-island"></div>
 </template>
 
 <script lang="ts" setup>
-import { mount, unmount, type Component } from 'svelte';
+import type { Component } from 'svelte';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
+import { registerIcons } from '../icons';
 import type { DemoLoader } from '../registry';
+import DemoUnavailable from './DemoUnavailable.vue';
 
 const props = defineProps<{ loader: DemoLoader }>();
 
 const el = ref<HTMLElement>();
-let instance: Record<string, unknown> | null = null;
+const failed = ref(false);
+let cleanup: (() => void) | undefined;
 let disposed = false;
 
 onMounted(async () => {
-  const mod = await props.loader();
+  const modules = await Promise.all([
+    props.loader(),
+    import('svelte'),
+    import('@iconify/svelte'),
+  ]).catch(() => null);
   if (disposed || !el.value) return;
-  instance = mount(mod.default as Component, { target: el.value });
+  if (!modules) {
+    failed.value = true;
+    return;
+  }
+  const [mod, { mount, unmount }, { addCollection }] = modules;
+  registerIcons(addCollection);
+  const instance = mount(mod.default as Component, { target: el.value });
+  cleanup = () => { void unmount(instance); };
 });
 
 onBeforeUnmount(() => {
   disposed = true;
-  if (instance) {
-    const current = instance;
-    instance = null;
-    unmount(current);
-  }
+  cleanup?.();
 });
 </script>

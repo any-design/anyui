@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import svelte from '@astrojs/svelte';
@@ -7,21 +6,14 @@ import vue from '@astrojs/vue';
 import { defineConfig } from 'astro/config';
 import Components from 'unplugin-vue-components/vite';
 
-import { previewPlugin } from './src/vite/preview-plugin.ts';
+import { demoIcons } from '../testground/demoIcons.ts';
+import { componentFiles, previewPlugin } from './src/vite/preview-plugin.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const vueSrc = path.resolve(__dirname, '../vue/src');
 const reactSrc = path.resolve(__dirname, '../react/src');
 const svelteSrc = path.resolve(__dirname, '../svelte/src');
 const testgroundDevOrigin = process.env.ANYUI_TESTGROUND_DEV_ORIGIN ?? 'http://127.0.0.1:5174';
-
-// Import only the controls used by each island/demo. Registering the whole
-// library in appEntrypoint pulled every component into basic guide pages.
-const componentFiles = new Map(
-  readdirSync(path.join(vueSrc, 'packages'), { recursive: true })
-    .filter((file) => /^A[A-Z].*\.vue$/.test(path.basename(file)))
-    .map((file) => [path.basename(file, '.vue'), path.join(vueSrc, 'packages', file)]),
-);
 
 export default defineConfig({
   site: 'https://anyui.pwp.sh',
@@ -33,13 +25,14 @@ export default defineConfig({
   markdown: {
     shikiConfig: {
       themes: {
-        light: 'one-light',
-        dark: 'one-dark-pro',
+        light: 'github-light-high-contrast',
+        dark: 'github-dark-high-contrast',
       },
     },
   },
-  integrations: [vue(), svelte()],
+  integrations: [vue({ appEntrypoint: './src/vueApp.ts' }), svelte()],
   vite: {
+    define: { __ANYUI_DEMO_ICONS__: JSON.stringify(demoIcons) },
     plugins: [
       previewPlugin(),
       Components({
@@ -54,6 +47,9 @@ export default defineConfig({
         ],
       }),
     ],
+    // Preview serves dist/testground directly. Inheriting the dev proxy here
+    // makes a production preview depend on a separate Vite server.
+    preview: { proxy: {} },
     server: {
       proxy: {
         '/testground': {
