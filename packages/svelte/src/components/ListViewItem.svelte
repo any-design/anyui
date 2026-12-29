@@ -13,25 +13,23 @@
   const formatStyleSize = (value: string | number | undefined) => (typeof value === 'number' ? value + 'px' : value);
   const itemStyleType = $derived(type || listView.type || 'borderless');
   const formattedHeight = $derived(formatStyleSize(itemHeight ?? listView.itemHeight));
+  const uid = $props.id();
+  const labelId = 'a-list-row-' + uid;
   const hasLabel = $derived(Boolean(label));
 </script>
 
 <div
   class="a-list-view-item {itemStyleType ? 'a-list-view-item--' + itemStyleType : ''} {hasLabel ? 'a-list-view-item--has-label' : ''} {selected ? 'a-list-view-item--selected' : ''} {className}"
   style:height={formattedHeight}
-  role="button"
-  tabindex="0"
-  onclick={(event) => onClick?.(event)}
-  onkeydown={(event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onClick?.(event);
-    }
-  }}
 >
+  {#if onClick}
+    <button type="button" class="a-list-view-item__action" aria-labelledby={labelId} onclick={onClick}></button>
+  {/if}
   {#if hasLabel}
-    <span class="a-list-view-item__label">{label}</span>
-    <div class="a-list-view-item__content">{@render children?.()}</div>
+    <span id={labelId} class="a-list-view-item__label">{label}</span>
+  {/if}
+  {#if hasLabel || onClick}
+    <div id={hasLabel ? undefined : labelId} class="a-list-view-item__content">{@render children?.()}</div>
   {:else}
     {@render children?.()}
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { activateOnKey } from '../internal/a11y.js';
   let {
     type = '',
     class: className = '',
@@ -12,12 +13,7 @@
   role="button"
   tabindex="0"
   onclick={(event) => onClick?.(event)}
-  onkeydown={(event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onClick?.(event);
-    }
-  }}
+  onkeydown={(event) => activateOnKey(event, () => onClick?.(event))}
 >
   {@render children?.()}
 </span>

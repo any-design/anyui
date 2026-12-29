@@ -2,12 +2,12 @@
   import type { GridAlign, GridJustify } from '../types';
   let {
     columns = 24,
-    gap = 16,
+    gap = 16 as string | number,
     rowGap = undefined,
     columnGap = undefined,
     align = 'stretch' as GridAlign,
     justify = 'start' as GridJustify,
-    minColWidth = 0,
+    minColWidth = 0 as string | number,
     stretch = true,
     class: className = '',
     children = undefined,

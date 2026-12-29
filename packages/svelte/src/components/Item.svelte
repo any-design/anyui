@@ -42,24 +42,27 @@
       {#if description}<div class="a-item__description">{description}</div>{/if}
     {/if}
   </div>
-  {#if actions}<div class="a-item__actions">{@render actions()}</div>{/if}
 {/snippet}
 
-{#if isLink}
-  <a class={classes} {href} tabindex={interactive ? 0 : undefined} aria-disabled={disabled || undefined} onclick={handleClick}>{@render inner()}</a>
-{:else}
-  <div
-    class={classes}
-    role={interactive ? 'button' : undefined}
-    tabindex={interactive ? 0 : undefined}
-    aria-disabled={disabled || undefined}
-    onclick={handleClick}
-    onkeydown={(event) => {
-      if (!interactive) return;
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        (event.currentTarget as HTMLElement).click();
-      }
-    }}
-  >{@render inner()}</div>
-{/if}
+<div class={classes} aria-disabled={disabled || undefined}>
+  {#if isLink}
+    <a class="a-item__main" {href} onclick={handleClick}>{@render inner()}</a>
+  {:else if interactive}
+    <div
+      class="a-item__main"
+      role="button"
+      tabindex="0"
+      onclick={handleClick}
+      onkeydown={(event) => {
+        if (event.target !== event.currentTarget || event.repeat) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.currentTarget.click();
+        }
+      }}
+    >{@render inner()}</div>
+  {:else}
+    <div class="a-item__main">{@render inner()}</div>
+  {/if}
+  {#if actions}<div class="a-item__actions" inert={disabled}>{@render actions()}</div>{/if}
+</div>

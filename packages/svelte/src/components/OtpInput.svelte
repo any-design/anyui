@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { fieldAttrs } from '../internal/fieldAttrs.js';
+  import { useFormField } from '../internal/formField.js';
+  import { otpIndex, otpInput, otpKeydown, otpLength, otpPaste, otpValue, selectOtpCell } from '../internal/otp.js';
   let {
     modelValue = $bindable(''),
     length = 6,
@@ -6,70 +9,43 @@
     disabled = false,
     masked = false,
     autoFocus = false,
+    'aria-label': label = 'One-time code',
+    name = undefined,
     class: className = '',
-    onUpdateModelValue = undefined,
-    onComplete = undefined,
+    onUpdateModelValue = undefined as ((value: string) => void) | undefined,
+    onComplete = undefined as ((value: string) => void) | undefined,
+    ...attrs
   } = $props();
   let inputEl = $state<HTMLInputElement>();
-  let activeIndex = $state(0);
   let focused = $state(false);
-  const normalize = (raw: string) => String(raw ?? '').replace(/\s/g, '').slice(0, length);
-  const value = $derived(normalize(modelValue));
-  const cells = $derived(Array.from({ length }, (_, index) => value[index] || ''));
-  const clampIndex = (index: number, current: string) =>
-    Math.min(Math.max(index, 0), Math.min(current.length, length - 1));
-  const update = (next: string) => {
-    const normalized = normalize(next);
-    if (normalized === value) return;
-    modelValue = normalized;
-    onUpdateModelValue?.(normalized);
-    if (normalized.length === length) onComplete?.(normalized);
+  const value = $derived(otpValue(modelValue, length));
+  const cells = $derived(Array.from({ length: otpLength(length) }, (_, index) => value[index] || ''));
+  let activeIndex = $derived(otpIndex(value.length, value, length));
+  const form = useFormField(() => {
+    modelValue = '';
+    activeIndex = 0;
+    onUpdateModelValue?.('');
+  });
+  const update = (raw: string, index: number) => {
+    if (disabled) return;
+    const next = otpValue(raw, length);
+    if (inputEl) inputEl.value = next;
+    if (next !== value) {
+      modelValue = next;
+      onUpdateModelValue?.(next);
+      form?.notifyChange();
+      if (next.length === otpLength(length)) onComplete?.(next);
+    }
+    activeIndex = otpIndex(index, next, length);
+    selectOtpCell(inputEl, activeIndex);
   };
   const focusAt = (index: number) => {
     if (disabled) return;
-    activeIndex = clampIndex(index, value);
-    inputEl?.focus();
+    activeIndex = otpIndex(index, value, length);
+    inputEl?.focus({ preventScroll: true });
+    selectOtpCell(inputEl, activeIndex);
   };
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (disabled) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      activeIndex = clampIndex(activeIndex - 1, value);
-      return;
-    }
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      activeIndex = clampIndex(activeIndex + 1, value);
-      return;
-    }
-    if (e.key === 'Backspace') {
-      e.preventDefault();
-      if (!value.length) return;
-      const next =
-        activeIndex < value.length
-          ? value.slice(0, activeIndex) + value.slice(activeIndex + 1)
-          : value.slice(0, -1);
-      update(next);
-      activeIndex = clampIndex(activeIndex - 1, next);
-      return;
-    }
-    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      let next = value;
-      if (activeIndex < value.length) next = value.slice(0, activeIndex) + e.key + value.slice(activeIndex + 1);
-      else if (value.length < length) next = value + e.key;
-      update(next);
-      activeIndex = clampIndex(activeIndex + 1, next);
-    }
-  };
-  const handlePaste = (e: ClipboardEvent) => {
-    e.preventDefault();
-    if (disabled) return;
-    const pasted = normalize(e.clipboardData?.getData('text') || '');
-    if (!pasted) return;
-    update(pasted);
-    activeIndex = clampIndex(pasted.length, pasted);
-  };
+  $effect(() => selectOtpCell(inputEl, activeIndex));
   $effect(() => {
     if (autoFocus && !disabled) inputEl?.focus({ preventScroll: true });
   });
@@ -87,19 +63,29 @@
   <input
     bind:this={inputEl}
     class="a-otp-input__hidden-input"
-    type="text"
+    type={masked ? 'password' : 'text'}
+    {value}
+    {name}
+    aria-label={label}
+    {...fieldAttrs(form, attrs)}
     inputmode="numeric"
     autocomplete="one-time-code"
     {disabled}
-    onkeydown={handleKeyDown}
-    onpaste={handlePaste}
-    onfocus={() => (focused = true)}
-    onblur={() => (focused = false)}
+    onkeydown={(e) => otpKeydown(e, activeIndex, value, update)}
+    onpaste={(e) => otpPaste(e, length, update)}
+    oninput={(e) => { if (!('isComposing' in e && e.isComposing)) otpInput(e.currentTarget, length, update); }}
+    oncompositionend={(e) => otpInput(e.currentTarget, length, update)}
+    onfocus={() => {
+      focused = true;
+      selectOtpCell(inputEl, activeIndex);
+    }}
+    onblur={() => { focused = false; form?.notifyBlur(); }}
   />
   {#each cells as char, index (index)}
     <div
       class="a-otp-input__cell {char ? 'a-otp-input__cell--filled' : ''} {focused && index === activeIndex ? 'a-otp-input__cell--active' : ''}"
       role="presentation"
+      aria-hidden="true"
       onpointerdown={(e) => {
         e.preventDefault();
         e.stopPropagation();

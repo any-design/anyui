@@ -1,10 +1,10 @@
 <script lang="ts">
   import Icon from '@iconify/svelte';
   import Popper from './Popper.svelte';
-  import type { DropdownMenuItem } from '../types';
+  import type { APopperTriggerType, DropdownMenuItem } from '../types';
   let {
     items = [] as DropdownMenuItem[],
-    triggerType = 'click',
+    triggerType = 'click' as APopperTriggerType,
     placement = 'bottom-start',
     disabled = false,
     hideAfterClick = true,
@@ -33,9 +33,11 @@
 </script>
 
 <Popper
+  kind="menu"
   bind:this={popper}
   class={className}
-  triggerType={disabled ? 'manual' : triggerType}
+  {triggerType}
+  {disabled}
   {placement}
   {offset}
   {hideDelay}
@@ -50,17 +52,13 @@
     <div class="a-dropdown-menu {menuClass}" style:min-width={minWidth}>
       {#each items as menuItem, index}
         <div class="a-dropdown-menu__item-wrapper {menuItem.divided && index > 0 ? 'a-dropdown-menu__item-wrapper--divided' : ''}">
+          <!-- svelte-ignore a11y_click_events_have_key_events (menu keyboard handling is delegated to Popper) -->
           <div
             class="a-dropdown-menu__item {menuItem.danger && !menuItem.disabled ? 'a-dropdown-menu__item--danger' : ''} {menuItem.disabled ? 'a-dropdown-menu__item--disabled' : ''}"
-            role="button"
-            tabindex={menuItem.disabled ? -1 : 0}
+            role="menuitem"
+            aria-disabled={menuItem.disabled || undefined}
+            tabindex="-1"
             onclick={() => command(menuItem)}
-            onkeydown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                command(menuItem);
-              }
-            }}
           >
             {#if itemSnippet}{@render itemSnippet(menuItem)}{:else}
               {#if menuItem.icon}<Icon class="a-dropdown-menu__icon" icon={menuItem.icon} />{/if}

@@ -2,7 +2,7 @@
   import type { GridAlign, GridJustify } from '../types';
   let {
     columns = 24,
-    gap = 16,
+    gap = 16 as string | number,
     rowGap = undefined,
     columnGap = undefined,
     align = 'stretch' as GridAlign,

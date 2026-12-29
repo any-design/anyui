@@ -1,7 +1,7 @@
 <script lang="ts">
   let {
     src = undefined,
-    alt = '',
+    alt = undefined,
     size = 'medium',
     width = undefined,
     round = false,
@@ -33,15 +33,14 @@
     if (words.length >= 2) return (String(Array.from(words[0])[0]) + String(Array.from(words[1])[0])).toUpperCase();
     return Array.from(trimmed).slice(0, 2).join('').toUpperCase();
   });
-  const hasFallback = $derived(Boolean(children) || Boolean(fallback) || Boolean(initials));
-  const showImage = $derived(Boolean(src) && (!failed || !hasFallback));
+  const showImage = $derived(Boolean(src) && !failed);
 </script>
 
 <div class="a-avatar {className}" style:width={formattedSize} style:height={formattedSize} style:border-radius={round ? '50%' : '8px'} style:overflow="hidden">
   {#if showImage}
     <img
       {src}
-      {alt}
+      alt={alt ?? name ?? ''}
       loading="lazy"
       onerror={(event) => {
         failed = true;

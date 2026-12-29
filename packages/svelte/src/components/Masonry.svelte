@@ -1,14 +1,15 @@
-<script lang="ts">
+<script lang="ts" generics="T extends MasonryItem">
+  import type { Snippet } from 'svelte';
   import type { MasonryItem } from '../types';
   let {
-    items = [] as MasonryItem[],
-    itemHeightGetter = undefined as ((item: MasonryItem) => number) | undefined,
+    items = [] as T[],
+    itemHeightGetter = undefined as ((item: T) => number) | undefined,
     colWidth = 240,
     col = 0,
     gap = 16,
     fit = false,
     class: className = '',
-    children = undefined,
+    children = undefined as Snippet<[T, number]> | undefined,
   } = $props();
 
   let containerEl: HTMLDivElement | undefined = $state();
@@ -35,7 +36,7 @@
   const columns = $derived(Math.max(1, col || Math.floor((containerWidth + gap) / (colWidth + gap))));
   const layout = $derived.by(() => {
     const columnHeights = new Array(columns).fill(0) as number[];
-    const positions = items.map((item: MasonryItem) => {
+    const positions = items.map((item: T) => {
       const rawHeight = typeof itemHeightGetter === 'function' ? itemHeightGetter(item) : Number(item?.height);
       const height = Number.isFinite(rawHeight) && rawHeight > 0 ? rawHeight : colWidth;
       let targetCol = 0;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { activateOnKey, observeTableScroll } from '../internal/a11y.js';
   import Empty from './Empty.svelte';
   import type { TableColumn, TableRow } from '../types';
   // A clean data table with surface treatment.
@@ -15,6 +17,9 @@
     onRowClick = undefined,
   } = $props();
 
+  let container: HTMLDivElement;
+  onMount(() => observeTableScroll(container));
+
   const getColWidth = (column: TableColumn) => {
     if (column.width === undefined) return undefined;
     return typeof column.width === 'number' ? column.width + 'px' : column.width;
@@ -27,6 +32,7 @@
 </script>
 
 <div
+  bind:this={container}
   class="a-table {striped ? 'a-table--striped' : ''} {hoverable ? 'a-table--hoverable' : ''} {round ? 'a-table--round' : ''} {className}"
 >
   <table class="a-table__inner">
@@ -38,14 +44,23 @@
     <thead>
       <tr>
         {#each columns as column (column.key)}
-          <th class="a-table__th" style:text-align={getCellAlign(column)}>{column.title}</th>
+          <th scope="col" class="a-table__th" style:text-align={getCellAlign(column)}>{column.title}</th>
         {/each}
       </tr>
     </thead>
     {#if data.length}
       <tbody>
         {#each data as row, index}
-          <tr class="a-table__row" onclick={() => onRowClick?.(row, index)}>
+          <tr
+            class="a-table__row"
+            tabindex={onRowClick ? 0 : undefined}
+            onclick={() => onRowClick?.(row, index)}
+            onkeydown={(event) => {
+              if (onRowClick && event.target === event.currentTarget) {
+                activateOnKey(event, () => onRowClick?.(row, index));
+              }
+            }}
+          >
             {#each columns as column (column.key)}
               <td class="a-table__td" style:text-align={getCellAlign(column)}>
                 {#if renderCell}{@render renderCell(column, row, row[column.key], index)}{:else}{formatCell(row[column.key])}{/if}

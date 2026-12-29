@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scrollOnKey } from '../internal/a11y.js';
   import type { AScrollFadeAxis } from '../types';
 
   let {
@@ -13,6 +14,9 @@
     maxHeight = undefined,
     fill = false,
     scrollBehavior = 'smooth',
+    'aria-label': label = 'Scrollable content',
+    'aria-labelledby': labelledBy = undefined,
+    tabindex = 0,
     class: className = '',
     children = undefined,
   } = $props();
@@ -38,7 +42,8 @@
   );
 </script>
 
-<div
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (scrollable region handles only its own navigation keys) -->
+<div role="group" {tabindex} onkeydown={(e) => scrollOnKey(e, e.currentTarget)} aria-label={label} aria-labelledby={labelledBy}
   class="a-scroll-fade a-scroll-fade--{axis} {fill ? 'a-scroll-fade--fill' : ''} {className}"
   style={styleText}
 >

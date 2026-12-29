@@ -1,21 +1,7 @@
-<script module lang="ts">
-  // simple shared refcount so stacked popups don't unlock each other
-  let scrollLockCount = 0;
-  const lockBodyScroll = () => {
-    scrollLockCount += 1;
-    if (scrollLockCount === 1 && typeof document !== 'undefined') {
-      document.body.classList.add('a-scroll-locked');
-    }
-  };
-  const unlockBodyScroll = () => {
-    scrollLockCount = Math.max(0, scrollLockCount - 1);
-    if (scrollLockCount === 0 && typeof document !== 'undefined') {
-      document.body.classList.remove('a-scroll-locked');
-    }
-  };
-</script>
-
 <script lang="ts">
+  import { runTransition } from '../internal/transition.js';
+  import { untrack } from 'svelte';
+  import { attachOverlay } from '../internal/overlay.js';
   // A low-level centered overlay primitive, used by Dialog and friends.
   let {
     modelValue = $bindable(false),
@@ -24,6 +10,9 @@
     showMask = true,
     width = undefined,
     zIndex = 1000,
+    'aria-label': ariaLabel = undefined,
+    'aria-labelledby': labelledBy = undefined,
+    'aria-describedby': describedBy = undefined,
     class: className = '',
     children = undefined,
     onUpdateModelValue = undefined,
@@ -36,7 +25,8 @@
   );
 
   // replicates Vue's <transition> class flow using the same stylesheet classes.
-  let rendered = $state(modelValue);
+  let rendered = $state(untrack(() => modelValue));
+  let wrapper = $state<HTMLDivElement>();
   let transitionClass = $state('');
   let firstTransition = true;
   $effect(() => {
@@ -46,36 +36,11 @@
       rendered = active;
       return;
     }
-    if (active) {
-      rendered = true;
-      transitionClass = 'a-popup-enter-active a-popup-enter-from';
-      const raf = requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          transitionClass = 'a-popup-enter-active a-popup-enter-to';
-        }),
-      );
-      const timer = window.setTimeout(() => {
-        transitionClass = '';
-      }, 240);
-      return () => {
-        cancelAnimationFrame(raf);
-        window.clearTimeout(timer);
-      };
-    }
-    transitionClass = 'a-popup-leave-active a-popup-leave-from';
-    const raf = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        transitionClass = 'a-popup-leave-active a-popup-leave-to';
-      }),
+    if (active) rendered = true;
+    return runTransition('a-popup', active, 240,
+      (next) => { transitionClass = next; },
+      () => { if (!active) rendered = false; },
     );
-    const timer = window.setTimeout(() => {
-      rendered = false;
-      transitionClass = '';
-    }, 240);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
   });
 
   let firstEmit = true;
@@ -96,9 +61,10 @@
   });
 
   $effect(() => {
-    if (!modelValue) return;
-    lockBodyScroll();
-    return () => unlockBodyScroll();
+    if (!modelValue || !wrapper) return;
+    return attachOverlay(wrapper, {
+      modal: showMask, order: zIndex, lock: showMask, close: () => onMaskClicked(),
+    });
   });
 
   const doClose = () => {
@@ -114,11 +80,6 @@
     doClose();
   };
 
-  const onWindowKeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !modelValue || !maskClosable) return;
-    doClose();
-  };
-
   const portal = (node: HTMLElement) => {
     if (!appendToBody || typeof document === 'undefined') return undefined;
     document.body.appendChild(node);
@@ -130,28 +91,25 @@
   };
 </script>
 
-<svelte:window onkeydown={onWindowKeydown} />
-
 {#if rendered}
   <div
     class="a-popup {transitionClass} {className}"
     style:z-index={zIndex}
+    bind:this={wrapper}
     role="dialog"
-    aria-modal="true"
+    aria-modal={showMask || undefined}
+    aria-label={ariaLabel || (labelledBy ? undefined : 'Popup')}
+    aria-labelledby={labelledBy}
+    aria-describedby={describedBy}
+    tabindex="-1"
+    inert={!modelValue}
     use:portal
   >
     {#if showMask}<div
       class="a-popup__mask"
-      role="button"
-      tabindex="-1"
-      aria-label="Close"
+      role="presentation"
+      aria-hidden="true"
       onclick={onMaskClicked}
-      onkeydown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onMaskClicked();
-        }
-      }}
     ></div>{/if}
     <div class="a-popup__panel" style:width={panelWidth}>
       {@render children?.()}

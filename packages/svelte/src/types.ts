@@ -1,3 +1,4 @@
+import type { IconifyIcon } from '@iconify/svelte';
 import type { RuleItem } from 'async-validator';
 
 export type Size = 'default' | 'small' | 'large';
@@ -8,7 +9,7 @@ export type MessageType = 'default' | 'info' | 'success' | 'warning' | 'error';
 export type UploadStatus = 'default' | 'uploading' | 'error' | 'success';
 export type APopperTriggerType = 'hover' | 'click' | 'contextmenu' | 'manual';
 export type AChatMessageRole = 'self' | 'target';
-export type IconLike = string | Record<string, unknown>;
+export type IconLike = string | IconifyIcon;
 export type GridAlign = 'start' | 'center' | 'end' | 'stretch';
 export type GridJustify = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
 export type GridColSpan = number | `${number}` | 'auto';
@@ -28,6 +29,11 @@ export const PREDEFINED_SIZE: Record<AvatarSize, number> = {
   [AvatarSize.Small]: 24,
   [AvatarSize.XSmall]: 16,
 };
+
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
 
 export interface AChatMessage {
   id: string | number;
@@ -61,7 +67,7 @@ export interface PopMenuCommandExtra {
 }
 
 export interface ARadioGroupItem {
-  label: string;
+  label: string | number;
   value: string | number;
 }
 

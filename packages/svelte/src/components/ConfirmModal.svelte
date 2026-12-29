@@ -11,7 +11,7 @@
     type = 'primary',
     loading = false,
     closeOnConfirm = true,
-    width = 420,
+    width = 420 as string | number,
     maskClosable = true,
     appendToBody = true,
     zIndex = 1000,

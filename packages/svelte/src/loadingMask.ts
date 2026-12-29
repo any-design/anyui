@@ -17,7 +17,7 @@ let destroyTimeout: number | undefined;
 
 const show = (options: LoadingMaskShowOptions = {}) => {
   if (typeof document === 'undefined') return;
-  if (destroyTimeout) {
+  if (destroyTimeout !== undefined) {
     window.clearTimeout(destroyTimeout);
     destroyTimeout = undefined;
   }
@@ -36,7 +36,7 @@ const show = (options: LoadingMaskShowOptions = {}) => {
 };
 
 const hide = () => {
-  if (!fullscreenMask) return;
+  if (!fullscreenMask || destroyTimeout !== undefined) return;
   fullscreenMask.state = { ...fullscreenMask.state, visible: false };
   fullscreenMask.instance.setMaskState({ ...fullscreenMask.state });
   destroyTimeout = window.setTimeout(() => {

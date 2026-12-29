@@ -10,6 +10,9 @@
     indeterminate = false,
     size = 'default',
     format = undefined,
+    'aria-label': ariaLabel = undefined,
+    'aria-labelledby': labelledBy = undefined,
+    'aria-describedby': describedBy = undefined,
     class: className = '',
   } = $props();
   const percent = $derived(Math.min(100, Math.max(0, Number(value))));
@@ -26,6 +29,9 @@
   class="a-progress a-progress--{status} {size !== 'default' ? 'a-progress--' + size : ''} {striped ? 'a-progress--striped' : ''} {active ? 'a-progress--active' : ''} {indeterminate ? 'a-progress--indeterminate' : ''} {className}"
   style:height={formattedHeight}
   style:width={formattedWidth}
+  aria-label={ariaLabel}
+  aria-labelledby={labelledBy}
+  aria-describedby={describedBy}
   role="progressbar"
   aria-valuemin={0}
   aria-valuemax={100}

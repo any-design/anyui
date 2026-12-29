@@ -9,6 +9,7 @@
     border = true,
     round = false,
     class: className = '',
+    style = '',
     children = undefined,
     onUpdateModelValue = undefined,
     onChange = undefined,
@@ -22,17 +23,16 @@
     return [v as string | number];
   };
 
-  const isExpanded = (value: string | number | undefined) => {
-    const key = typeof value === 'undefined' ? 0 : value;
+  const isExpanded = (key: string | number) => {
     return normalize(modelValue).includes(key);
   };
 
-  const toggle = (value: string | number | undefined) => {
-    const key = typeof value === 'undefined' ? 0 : value;
+  const toggle = (key: string | number) => {
     const active = normalize(modelValue);
     let next: string | number | Array<string | number> | undefined;
     if (mode === 'single') {
-      next = active.includes(key) ? (collapsible ? undefined : key) : key;
+      if (active.includes(key) && !collapsible) return;
+      next = active.includes(key) ? undefined : key;
     } else {
       next = active.includes(key) ? active.filter((v) => v !== key) : [...active, key];
     }
@@ -44,10 +44,7 @@
   setContext('anyui:accordion', {
     isExpanded,
     toggle,
-    nextValue: () => {
-      itemCounter += 1;
-      return undefined;
-    },
+    nextIndex: () => itemCounter++,
   });
 
   const rootClass = $derived(
@@ -55,6 +52,6 @@
   );
 </script>
 
-<div class={rootClass}>
+<div class={rootClass} {style}>
   {@render children?.()}
 </div>

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import type { Snippet } from 'svelte';
   import Popper from './Popper.svelte';
   import type { APopperTriggerType } from '../types';
   let {
-    content = '',
+    content = '' as string | Snippet,
     placement = 'top',
     triggerType = 'hover' as APopperTriggerType,
     offset = 8,
@@ -19,30 +19,18 @@
     onVisibleChange = undefined,
   } = $props();
   let popper = $state<any>();
-  let openTimeout: ReturnType<typeof setTimeout> | undefined;
-  let closeTimeout: ReturnType<typeof setTimeout> | undefined;
-  const manualHover = $derived(!disabled && triggerType === 'hover' && openDelay > 0);
-  const popperTriggerType = $derived(disabled || manualHover ? 'manual' : triggerType);
+  export function show() { popper?.show(); }
+  export function hide() { popper?.hide(); }
   const formattedMaxWidth = $derived(typeof maxWidth === 'number' ? maxWidth + 'px' : maxWidth);
-  const clearTimers = () => {
-    if (openTimeout) clearTimeout(openTimeout);
-    if (closeTimeout) clearTimeout(closeTimeout);
-  };
-  const handleEnter = () => {
-    clearTimers();
-    openTimeout = setTimeout(() => popper?.show?.(), openDelay);
-  };
-  const handleLeave = () => {
-    clearTimers();
-    closeTimeout = setTimeout(() => popper?.hide?.(), hideDelay);
-  };
-  onDestroy(clearTimers);
 </script>
 
 <Popper
   bind:this={popper}
   class={className}
-  triggerType={popperTriggerType}
+  kind="tooltip"
+  {triggerType}
+  {openDelay}
+  {disabled}
   {placement}
   {offset}
   {hideDelay}
@@ -51,13 +39,9 @@
   {popupClass}
   onPopupStatusChanged={(visible: boolean) => onVisibleChange?.(visible)}
 >
-  {#if manualHover}
-    <span class="a-tooltip__trigger" role="presentation" onmouseenter={handleEnter} onmouseleave={handleLeave}>{@render children?.()}</span>
-  {:else}
-    {@render children?.()}
-  {/if}
+  {@render children?.()}
   {#snippet popup()}
-    <div class="a-tooltip" style:max-width={formattedMaxWidth}>
+    <div class="a-tooltip" style:max-width={`min(${formattedMaxWidth}, calc(100vw - 16px))`}>
       {#if typeof content === 'function'}{@render content()}{:else}{content}{/if}
     </div>
   {/snippet}

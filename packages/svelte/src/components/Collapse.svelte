@@ -48,12 +48,12 @@
       } else {
         // pin the current size so the transition has an explicit starting point
         sizeStyle = measure(true);
-        raf = requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          raf = requestAnimationFrame(() => {
             sizeStyle = '';
             collapsed = true;
-          }),
-        );
+          });
+        });
         renderTimeout = window.setTimeout(() => {
           rendered = false;
         }, TRANSITION_DURATION + renderWaitTime);
@@ -68,7 +68,7 @@
 </script>
 
 {#if rendered || alwaysRender}
-  <div bind:this={element} class="a-collapse {collapsed ? 'a-collapse--collapsed-' + direction : ''} {className}" style={sizeStyle || undefined}>
+  <div bind:this={element} inert={!visible} class="a-collapse {collapsed ? 'a-collapse--collapsed-' + direction : ''} {className}" style={sizeStyle || undefined}>
     {@render children?.()}
   </div>
 {/if}

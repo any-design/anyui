@@ -1,14 +1,21 @@
 <script lang="ts">
-  import { getContext, onDestroy } from 'svelte';
+  import { observeInputSlots } from '../internal/inputSlots.js';
+  import { fieldAttrs } from '../internal/fieldAttrs.js';
+  import { useFormField } from '../internal/formField.js';
   let {
     modelValue = $bindable(''),
-    width = '100%',
+    width = '100%' as string | number,
     size = 'default',
     round = false,
     borderless = false,
     disabled = false,
     readonly = false,
     editable = true,
+    measureSlots = true,
+    prefixPadding = undefined as number | undefined,
+    postfixPadding = undefined as number | undefined,
+    leftPadding = undefined as number | undefined,
+    rightPadding = undefined as number | undefined,
     prefix = undefined,
     postfix = undefined,
     postButton = undefined,
@@ -20,27 +27,36 @@
     onChange = undefined,
     onSubmit = undefined,
     onBlur = undefined,
+    onkeydown = undefined,
+    ...attrs
   } = $props();
-  const formItem = getContext<any>('anyui-form-item') ?? {};
+  let wrapper: HTMLDivElement;
+  const px = (n: number | undefined) => n == null ? undefined : n + 'px';
+  $effect(() => {
+    // Snippets can appear or disappear without remounting the input.
+    void prefix;
+    void postfix;
+    void postButton;
+    return observeInputSlots(wrapper, measureSlots, size);
+  });
   const value = $derived(String(modelValue ?? ''));
   const formattedWidth = $derived(typeof width === 'number' ? width + 'px' : width);
-  let lastClearSignal = 0;
   const clearValue = () => {
     modelValue = '';
     onUpdateModelValue?.('');
     onChange?.('');
   };
-  const unsubscribeClearSignal = formItem.clearSignalStore?.subscribe((signal: number) => {
-    if (signal > lastClearSignal) clearValue();
-    lastClearSignal = signal;
-  });
-  onDestroy(() => unsubscribeClearSignal?.());
+  const formItem = useFormField(clearValue);
 </script>
 
-<div class="a-input {size === 'large' ? 'a-input--large' : ''} {round ? 'a-input--round' : ''} {borderless ? 'a-input--borderless' : ''} {prefix ? 'a-input--has-prefix' : ''} {postfix ? 'a-input--has-postfix' : ''} {postButton ? 'a-input--has-post-button' : ''} {disabled ? 'a-input--disabled' : ''} {readonly ? 'a-input--readonly' : ''} {className}" style:width={formattedWidth}>
-  {#if prefix}<div class="a-input__prefix">{#if typeof prefix === 'function'}{@render prefix()}{:else}{prefix}{/if}</div>{/if}
+<div bind:this={wrapper} class="a-input {size === 'small' ? 'a-input--small' : ''} {size === 'large' ? 'a-input--large' : ''} {round ? 'a-input--round' : ''} {borderless ? 'a-input--borderless' : ''} {prefix ? 'a-input--has-prefix' : ''} {postfix && !postButton ? 'a-input--has-postfix' : ''} {postButton ? 'a-input--has-post-button' : ''} {disabled ? 'a-input--disabled' : ''} {readonly ? 'a-input--readonly' : ''} {className}" style:width={formattedWidth}>
+  {#if prefix}<div class="a-input__prefix" style:padding-left={px(prefixPadding)}>{#if typeof prefix === 'function'}{@render prefix()}{:else}{prefix}{/if}</div>{/if}
   <input
+    {...attrs}
+    {...fieldAttrs(formItem, attrs)}
     class="a-input__inner"
+    style:padding-left={px(leftPadding)}
+    style:padding-right={px(rightPadding)}
     {value}
     {placeholder}
     {disabled}
@@ -53,17 +69,22 @@
     }}
     onchange={(event) => {
       onChange?.(event.currentTarget.value);
-      formItem.notifyChange?.();
+      formItem?.notifyChange?.();
     }}
     onblur={(event) => {
       onBlur?.(event);
-      formItem.notifyBlur?.();
+      formItem?.notifyBlur?.();
     }}
-    onkeydown={(event) => event.key === 'Enter' && onSubmit?.(value)}
+    onkeydown={(event) => {
+      onkeydown?.(event);
+      if (event.key === 'Enter' && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
+        onSubmit?.(value);
+      }
+    }}
   />
   {#if postButton}
     <div class="a-input__post-button">{#if typeof postButton === 'function'}{@render postButton()}{:else}{postButton}{/if}</div>
   {:else if postfix}
-    <div class="a-input__postfix">{#if typeof postfix === 'function'}{@render postfix()}{:else}{postfix}{/if}</div>
+    <div class="a-input__postfix" style:padding-right={px(postfixPadding)}>{#if typeof postfix === 'function'}{@render postfix()}{:else}{postfix}{/if}</div>
   {/if}
 </div>

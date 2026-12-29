@@ -1,6 +1,6 @@
 <script lang="ts">
   let {
-    height = '',
+    height = '' as string | number,
     class: className = '',
     children = undefined,
   } = $props();

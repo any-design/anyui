@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { activateOnKey } from '../internal/a11y.js';
   let {
-    label = '',
+    label = '' as string | number,
     checked = false,
     class: className = '',
     onChange = undefined,
@@ -13,13 +14,8 @@
   tabindex="0"
   aria-checked={checked}
   onclick={() => !checked && onChange?.(!checked)}
-  onkeydown={(event) => {
-    if ((event.key === 'Enter' || event.key === ' ') && !checked) {
-      event.preventDefault();
-      onChange?.(!checked);
-    }
-  }}
+  onkeydown={(event) => activateOnKey(event, () => { if (!checked) onChange?.(true); })}
 >
   <div class="a-radio-check">{#if checked}<div class="a-radio-check__inner"></div>{/if}</div>
-  {#if label}<div class="a-radio__label">{label}</div>{/if}
+  {#if label !== '' && label != null}<div class="a-radio__label">{label}</div>{/if}
 </div>

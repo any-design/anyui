@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { VirtualListItem } from '../types';
+  import type { VirtualListItem as ListItem } from '../types';
   let {
-    item = undefined as VirtualListItem<unknown> | undefined,
+    item = undefined as ListItem<unknown> | undefined,
     class: className = '',
     children = undefined,
   } = $props();

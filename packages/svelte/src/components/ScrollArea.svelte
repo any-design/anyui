@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scrollOnKey } from '../internal/a11y.js';
   import { onMount } from 'svelte';
   import type { AScrollFadeConfig, AScrollFadeOptions } from '../types';
 
@@ -7,8 +8,11 @@
     maxHeight = undefined,
     fill = false,
     horizontal = false,
-    scrollBehavior = 'smooth',
+    scrollBehavior = 'smooth' as ScrollBehavior,
     scrollFade = false as AScrollFadeConfig,
+    'aria-label': label = 'Scrollable content',
+    'aria-labelledby': labelledBy = undefined,
+    tabindex = 0,
     class: className = '',
     children = undefined,
   } = $props();
@@ -161,7 +165,8 @@
 </script>
 
 <div class="a-scroll-area {fill ? 'a-scroll-area--fill' : ''} {horizontal ? 'a-scroll-area--horizontal' : ''} {className}">
-  <div
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (scrollable region handles only its own navigation keys) -->
+  <div role="group" {tabindex} onkeydown={(e) => scrollOnKey(e, e.currentTarget)} aria-label={label} aria-labelledby={labelledBy}
     bind:this={viewportEl}
     class="a-scroll-area__viewport {scrollFadeClass}"
     style={viewportStyle}

@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { getContext, onDestroy } from 'svelte';
+  import type { HTMLTextareaAttributes } from 'svelte/elements';
+  import { fieldAttrs } from '../internal/fieldAttrs.js';
+  import { useFormField } from '../internal/formField.js';
   let {
     modelValue = $bindable(''),
-    width = '100%',
+    width = '100%' as string | number,
     height = undefined,
     placeholder = '',
     disabled = false,
@@ -12,8 +14,8 @@
     resizable = false,
     maxlength = undefined,
     minlength = undefined,
-    autocomplete = 'off',
-    autocorrect = 'off',
+    autocomplete = 'off' as HTMLTextareaAttributes['autocomplete'],
+    autocorrect = 'off' as HTMLTextareaAttributes['autocorrect'],
     spellcheck = undefined,
     wrap = undefined,
     class: className = '',
@@ -24,28 +26,26 @@
     onChange = undefined,
     onSubmit = undefined,
     onBlur = undefined,
+    onkeydown = undefined,
+    ...attrs
   } = $props();
-  const formItem = getContext<any>('anyui-form-item') ?? {};
   const value = $derived(String(modelValue ?? ''));
   const formattedWidth = $derived(typeof width === 'number' ? width + 'px' : width);
   const formattedHeight = $derived(typeof height === 'number' ? height + 'px' : height);
   const isResizable = $derived(!disableResizeCorner && resizable);
-  let lastClearSignal = 0;
   const clearValue = () => {
     modelValue = '';
     onUpdateModelValue?.('');
     onChange?.('');
   };
-  const unsubscribeClearSignal = formItem.clearSignalStore?.subscribe((signal: number) => {
-    if (signal > lastClearSignal) clearValue();
-    lastClearSignal = signal;
-  });
-  onDestroy(() => unsubscribeClearSignal?.());
+  const formItem = useFormField(clearValue);
 </script>
 
 <div class="a-textarea {borderless ? 'a-textarea--borderless' : ''} {isResizable ? 'a-textarea--resizable' : ''} {disableResizeCorner ? 'a-textarea--not-resizable' : ''} {className}" style:width={formattedWidth} style:height={formattedHeight}>
   {@render before?.()}
   <textarea
+    {...attrs}
+    {...fieldAttrs(formItem, attrs)}
     class="a-textarea__inner"
     {value}
     {placeholder}
@@ -64,13 +64,18 @@
     }}
     onchange={(event) => {
       onChange?.(event.currentTarget.value);
-      formItem.notifyChange?.();
+      formItem?.notifyChange?.();
     }}
     onblur={(event) => {
       onBlur?.(event);
-      formItem.notifyBlur?.();
+      formItem?.notifyBlur?.();
     }}
-    onkeydown={(event) => event.key === 'Enter' && onSubmit?.(value)}
+    onkeydown={(event) => {
+      onkeydown?.(event);
+      if (event.key === 'Enter' && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229) {
+        onSubmit?.(value);
+      }
+    }}
   ></textarea>
   {@render after?.()}
 </div>

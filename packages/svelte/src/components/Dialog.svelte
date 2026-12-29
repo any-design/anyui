@@ -6,7 +6,7 @@
   let {
     modelValue = $bindable(false),
     title = '',
-    width = 420,
+    width = 420 as string | number,
     showClose = true,
     maskClosable = true,
     appendToBody = true,
@@ -22,6 +22,8 @@
     onClose = undefined,
   } = $props();
 
+  const uid = $props.id();
+  const titleId = 'a-dialog-title-' + uid;
   const close = () => {
     modelValue = false;
     onUpdateModelValue?.(false);
@@ -38,10 +40,10 @@
   };
 </script>
 
-<Popup bind:modelValue {width} {maskClosable} {appendToBody} {zIndex} {onUpdateModelValue} {onOpen} {onClose}>
+<Popup aria-labelledby={titleId} bind:modelValue {width} {maskClosable} {appendToBody} {zIndex} {onUpdateModelValue} {onOpen} {onClose}>
   <div class="a-dialog {className}">
     <div class="a-dialog__header">
-      <div class="a-dialog__header-main">
+      <div id={titleId} class="a-dialog__header-main">
         {#if header}{@render header()}{:else}<span class="a-dialog__title">{title}</span>{/if}
       </div>
       {#if showClose}

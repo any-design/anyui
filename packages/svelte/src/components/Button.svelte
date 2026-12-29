@@ -17,6 +17,7 @@
     onClick = undefined,
     ...rest
   } = $props();
+  let spacePressed = false;
   const hasContent = $derived(Boolean(children));
 </script>
 
@@ -28,14 +29,20 @@
   aria-disabled={disabled || loading}
   aria-busy={loading || undefined}
   onclick={(event) => !disabled && !loading && onClick?.(event)}
+  onblur={(event) => { spacePressed = false; rest.onblur?.(event); }}
   onkeydown={(event) => {
+    rest.onkeydown?.(event);
     if (event.target !== event.currentTarget || event.defaultPrevented) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
+    if (event.key === ' ' && !event.repeat) spacePressed = !disabled && !loading;
     if (event.key === 'Enter' && !event.repeat && !disabled && !loading) event.currentTarget.click();
   }}
   onkeyup={(event) => {
-    if (event.target !== event.currentTarget || event.defaultPrevented || event.key !== ' ') return;
+    rest.onkeyup?.(event);
+    if (event.target !== event.currentTarget || event.key !== ' ' || !spacePressed) return;
+    spacePressed = false;
+    if (event.defaultPrevented) return;
     event.preventDefault();
     if (!disabled && !loading) event.currentTarget.click();
   }}
@@ -48,6 +55,6 @@
       </span>
     </span>
   {/if}
-  <span class="a-button__inner" style:visibility={loading ? 'hidden' : 'visible'}>{@render children?.()}</span>
+  <span class="a-button__inner" style:opacity={loading ? 0 : 1}>{@render children?.()}</span>
   {#if icon && iconPosition === 'trailing' && !loading}<Icon class="a-icon" aria-hidden="true" icon={icon} />{/if}
 </div>

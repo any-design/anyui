@@ -2,6 +2,11 @@ export { default as Accordion } from './components/Accordion.svelte';
 export { default as AccordionItem } from './components/AccordionItem.svelte';
 export { default as Alert } from './components/Alert.svelte';
 export { default as Avatar } from './components/Avatar.svelte';
+export { default as Badge } from './components/Badge.svelte';
+export { default as Breadcrumb } from './components/Breadcrumb.svelte';
+export { default as InputNumber } from './components/InputNumber.svelte';
+export { default as Autocomplete } from './components/Autocomplete.svelte';
+export { default as Skeleton } from './components/Skeleton.svelte';
 export { default as Button } from './components/Button.svelte';
 export { default as Card } from './components/Card.svelte';
 export { default as Chat } from './components/Chat.svelte';
@@ -30,6 +35,7 @@ export { default as Item } from './components/Item.svelte';
 export { default as Kbd } from './components/Kbd.svelte';
 export { default as Layout } from './components/Layout.svelte';
 export { default as ListMenu } from './components/ListMenu.svelte';
+export { default as ListMenuItem } from './components/ListMenuItem.svelte';
 export { default as ListView } from './components/ListView.svelte';
 export { default as ListViewItem } from './components/ListViewItem.svelte';
 export { default as Loading } from './components/Loading.svelte';
@@ -79,6 +85,11 @@ import Accordion from './components/Accordion.svelte';
 import AccordionItem from './components/AccordionItem.svelte';
 import Alert from './components/Alert.svelte';
 import Avatar from './components/Avatar.svelte';
+import Badge from './components/Badge.svelte';
+import Breadcrumb from './components/Breadcrumb.svelte';
+import InputNumber from './components/InputNumber.svelte';
+import Autocomplete from './components/Autocomplete.svelte';
+import Skeleton from './components/Skeleton.svelte';
 import Button from './components/Button.svelte';
 import Card from './components/Card.svelte';
 import Chat from './components/Chat.svelte';
@@ -107,6 +118,7 @@ import Item from './components/Item.svelte';
 import Kbd from './components/Kbd.svelte';
 import Layout from './components/Layout.svelte';
 import ListMenu from './components/ListMenu.svelte';
+import ListMenuItem from './components/ListMenuItem.svelte';
 import ListView from './components/ListView.svelte';
 import ListViewItem from './components/ListViewItem.svelte';
 import Loading from './components/Loading.svelte';
@@ -148,7 +160,12 @@ import VirtualListItem from './components/VirtualListItem.svelte';
 
 export const buildInstaller = (componentList: unknown[]) => componentList;
 
-const defaultComponentList = [
+const defaultComponentList: import('svelte').Component<any, Record<string, unknown>>[] = [
+  Badge,
+  Breadcrumb,
+  InputNumber,
+  Autocomplete,
+  Skeleton,
   Button,
   Card,
   Checkbox,
@@ -179,6 +196,47 @@ const defaultComponentList = [
   Tag,
   Textarea,
   Upload,
+  AccordionItem,
+  Alert,
+  Avatar,
+  Chat,
+  ConfirmModal,
+  Content,
+  Dialog,
+  DropdownMenu,
+  Empty,
+  Footer,
+  Grid,
+  GridRow,
+  GridCol,
+  Header,
+  Item,
+  Kbd,
+  ListMenu,
+  ListMenuItem,
+  ListView,
+  ListViewItem,
+  LoadingMask,
+  Masonry,
+  OtpInput,
+  Pagination,
+  Popup,
+  Progress,
+  ProgressButton,
+  QrCode,
+  RadioButton,
+  ScrollArea,
+  ScrollFade,
+  Side,
+  Slider,
+  Switch,
+  Table,
+  Tab,
+  TabPanel,
+  Toast,
+  Tooltip,
+  VirtualList,
+  VirtualListItem,
 ];
 
 export default {

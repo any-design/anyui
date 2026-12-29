@@ -15,7 +15,8 @@
   } = $props();
 
   const ctx = getContext<any>('anyui:accordion');
-  const resolvedValue = $derived(ctx ? (typeof value === 'undefined' ? ctx.nextValue() : value) : value);
+  const index = ctx?.nextIndex() ?? 0;
+  const resolvedValue = $derived(value ?? index);
   const expanded = $derived(ctx ? ctx.isExpanded(resolvedValue) : false);
 
   const toggle = () => {

@@ -1,8 +1,8 @@
 <script lang="ts">
   let {
-    height = 2,
+    height = 2 as string | number,
     color = 'var(--line)',
-    margin = 12,
+    margin = 12 as string | number,
     round = false,
     class: className = '',
   } = $props();

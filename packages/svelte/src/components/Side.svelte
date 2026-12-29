@@ -1,6 +1,6 @@
 <script lang="ts">
   let {
-    width = 300,
+    width = 300 as string | number,
     noDefault = false,
     class: className = '',
     children = undefined,

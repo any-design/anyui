@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { runTransition } from '../internal/transition.js';
+  import { untrack } from 'svelte';
   import Spinner from './Spinner.svelte';
   // A loading overlay which covers its children (or the whole screen).
   let {
@@ -11,7 +13,7 @@
   } = $props();
 
   // replicates Vue's <transition> fade classes
-  let rendered = $state(loading);
+  let rendered = $state(untrack(() => loading));
   let transitionClass = $state('');
   let firstTransition = true;
   $effect(() => {
@@ -21,36 +23,11 @@
       rendered = active;
       return;
     }
-    if (active) {
-      rendered = true;
-      transitionClass = 'a-loading-mask-enter-active a-loading-mask-enter-from';
-      const raf = requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          transitionClass = 'a-loading-mask-enter-active a-loading-mask-enter-to';
-        }),
-      );
-      const timer = window.setTimeout(() => {
-        transitionClass = '';
-      }, 240);
-      return () => {
-        cancelAnimationFrame(raf);
-        window.clearTimeout(timer);
-      };
-    }
-    transitionClass = 'a-loading-mask-leave-active a-loading-mask-leave-from';
-    const raf = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        transitionClass = 'a-loading-mask-leave-active a-loading-mask-leave-to';
-      }),
+    if (active) rendered = true;
+    return runTransition('a-loading-mask', active, 240,
+      (next) => { transitionClass = next; },
+      () => { if (!active) rendered = false; },
     );
-    const timer = window.setTimeout(() => {
-      rendered = false;
-      transitionClass = '';
-    }, 240);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
   });
 </script>
 

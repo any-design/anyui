@@ -33,22 +33,17 @@
   };
 </script>
 
-<Popper bind:this={popper} class={className} {triggerType} {visible} {appendToBody} {placement} {offset} {hideDelay} {zIndex} {popupClass} {group}>
+<Popper kind="menu" bind:this={popper} class={className} {triggerType} {visible} {appendToBody} {placement} {offset} {hideDelay} {zIndex} {popupClass} {group}>
   {@render children?.()}
   {#snippet popup()}
     <div class="a-popup-menu {menuClass}" style:width={formattedWidth}>
       {#each items as item}
+        <!-- svelte-ignore a11y_click_events_have_key_events (menu keyboard handling is delegated to Popper) -->
         <div
           class="a-popup-menu__item"
-          role="button"
-          tabindex="0"
+          role="menuitem"
+          tabindex="-1"
           onclick={() => command(item)}
-          onkeydown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              command(item);
-            }
-          }}
         ><span>{getItemName(item)}</span></div>
       {/each}
     </div>

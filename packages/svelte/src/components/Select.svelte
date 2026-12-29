@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { getContext, onDestroy } from 'svelte';
+  import { fieldAttrs } from '../internal/fieldAttrs.js';
   import Icon from '@iconify/svelte';
+  import { useFormField } from '../internal/formField.js';
+  import { positionListbox, revealOption } from '../internal/listbox.js';
+  import { selectKeydown, selectState } from '../internal/select.js';
   import type { ASelectItems } from '../types';
+
   let {
     items = [] as ASelectItems,
-    modelValue = $bindable(''),
-    width = '100%',
+    modelValue = $bindable('' as string | number | (string | number)[] | null),
+    width = '100%' as string | number,
     size = 'default',
     round = false,
     placeholder = '',
@@ -16,150 +20,87 @@
     onUpdateModelValue = undefined,
     onChange = undefined,
     onBlur = undefined,
+    ...attrs
   } = $props();
-  const formItem = getContext<any>('anyui-form-item') ?? {};
-  let expanded = $state(false);
-  const dropdownId = 'a-select-dropdown-' + Math.random().toString(36).slice(2);
-  const formatStyleSize = (value: string | number | undefined) => (typeof value === 'number' ? value + 'px' : value);
-  const formattedWidth = $derived(formatStyleSize(width));
-  const selectedValues = $derived(Array.isArray(modelValue) ? (modelValue as Array<string | number>) : []);
-  const isItemSelected = (item: { text: string; value: string | number }) =>
-    multiple ? selectedValues.includes(item.value) : item.value === modelValue;
-  // in multiple mode the selected options render as closable tags, so the
-  // input text stays empty; in single mode display the text, never the raw value
-  const selectedItems = $derived(
-    multiple ? items.filter((item) => selectedValues.includes(item.value)) : [],
-  );
-  const selectedText = $derived(
-    multiple ? '' : (items.find((item) => item.value === modelValue)?.text ?? ''),
-  );
-  const displayPlaceholder = $derived(multiple && selectedItems.length ? '' : placeholder);
-  const removeValue = (value: string | number) => {
+  const uid = $props.id();
+  const dropdownId = 'a-select-dropdown-' + uid;
+  const formattedWidth = $derived(typeof width === 'number' ? width + 'px' : width);
+  let control = $state<HTMLInputElement>();
+  let popup = $state<HTMLElement>();
+  let active = $state(-1);
+  const expanded = $derived(!disabled && active >= 0 && active < items.length);
+  const selection = $derived(selectState(items, modelValue, multiple));
+  const label = $derived(attrs['aria-label'] || placeholder || 'Select');
+  const form = useFormField(() => {
+    active = -1;
+    modelValue = multiple ? [] : '';
+    onUpdateModelValue?.(modelValue);
+    onChange?.(modelValue);
+  });
+  $effect(() => { if (!expanded) active = -1; });
+  $effect(() => { if (popup) return positionListbox(popup); });
+  $effect(() => revealOption(popup, active));
+
+  function choose(key: string | number) {
     if (disabled) return;
-    const next = selectedValues.filter((selected) => selected !== value);
+    const next = selection.toggle(key);
     modelValue = next;
+    if (!multiple) active = -1;
+    control?.focus({ preventScroll: true });
     onUpdateModelValue?.(next);
     onChange?.(next);
-    formItem.notifyChange?.();
-  };
-  const toggle = () => {
-    if (!disabled) expanded = !expanded;
-  };
-  const update = (item: { text: string; value: string | number }) => {
-    if (disabled) return;
-    if (multiple) {
-      const next = selectedValues.includes(item.value)
-        ? selectedValues.filter((value) => value !== item.value)
-        : [...selectedValues, item.value];
-      modelValue = next;
-      onUpdateModelValue?.(next);
-      onChange?.(next);
-      formItem.notifyChange?.();
-      // keep the dropdown open in multi-select mode
-      return;
-    }
-    modelValue = item.value;
-    onUpdateModelValue?.(item.value);
-    onChange?.(item.value);
-    formItem.notifyChange?.();
-    expanded = false;
-  };
-  let lastClearSignal = 0;
-  const unsubscribeClearSignal = formItem.clearSignalStore?.subscribe((signal: number) => {
-    if (signal > lastClearSignal) {
-      const emptyValue = multiple ? [] : '';
-      modelValue = emptyValue;
-      onUpdateModelValue?.(emptyValue);
-      onChange?.(emptyValue);
-    }
-    lastClearSignal = signal;
-  });
-  onDestroy(() => unsubscribeClearSignal?.());
+    form?.notifyChange();
+  }
+  function keydown(event: KeyboardEvent) {
+    const last = selection.chosen.at(-1);
+    selectKeydown(event, active, items.length, selection.first, index => { active = index; },
+      index => choose(items[index].value), multiple && last ? () => choose(last.value) : undefined);
+  }
 </script>
 
-<div class="a-select__wrapper {round ? 'a-select__wrapper--round' : ''} {className}" style:width={formattedWidth}>
-  <div
-    class="a-select {size === 'large' ? 'a-select--large' : ''}"
-    role="combobox"
-    tabindex={disabled ? -1 : 0}
-    aria-controls={dropdownId}
-    aria-expanded={expanded}
-    aria-disabled={disabled}
-    onclick={toggle}
-    onkeydown={(event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        toggle();
-      }
-    }}
-  >
-    <div class="a-input a-select__inner {size === 'large' ? 'a-input--large' : ''} {round ? 'a-input--round' : ''} {disabled ? 'a-input--disabled' : ''} a-input--has-postfix">
-      <input
-        class="a-input__inner"
-        value={selectedText}
-        placeholder={displayPlaceholder}
-        {disabled}
-        readonly
-        autocomplete="off"
-        onblur={(event) => {
-          onBlur?.(event);
-          formItem.notifyBlur?.();
-        }}
-      />
-      <div class="a-input__postfix">
-        <Icon class="a-select__icon a-icon {expanded ? 'a-select__icon--expanded' : ''}" aria-hidden="true" icon={expandIcon} />
-      </div>
+<div class={['a-select__wrapper', round && 'a-select__wrapper--round', className]} style:width={formattedWidth}>
+  <div class={['a-input a-select__inner a-input--has-postfix',
+    size === 'small' && 'a-input--small', size === 'large' && 'a-input--large',
+    round && 'a-input--round', disabled && 'a-input--disabled']}>
+    <input {...attrs} {...fieldAttrs(form, attrs, multiple && selection.chosen.length ? dropdownId + '-tags' : undefined)} bind:this={control} class="a-select a-input__inner" role="combobox"
+      value={selection.text} placeholder={multiple && selection.chosen.length ? '' : placeholder}
+      {disabled} readonly autocomplete="off" aria-label={label}
+      aria-expanded={expanded} aria-controls={expanded ? dropdownId : undefined}
+      aria-activedescendant={expanded ? dropdownId + '-' + active : undefined}
+      onclick={() => { active = expanded || !items.length ? -1 : Math.max(0, selection.first); }}
+      onkeydown={keydown}
+      onblur={event => { active = -1; onBlur?.(event); form?.notifyBlur(); }}
+    />
+    <div class="a-input__postfix">
+      <Icon class={['a-select__icon a-icon', expanded && 'a-select__icon--expanded'].filter(Boolean).join(' ')} aria-hidden="true" icon={expandIcon} />
     </div>
-    {#if multiple && selectedItems.length}
-      <div class="a-select__tags">
-        {#each selectedItems as item (item.value)}
+    {#if multiple && selection.chosen.length}
+      <div class="a-select__tags" id={dropdownId + '-tags'}>
+        {#each selection.chosen as item (item.value)}
           <span class="a-select__tag">
             <span class="a-select__tag-text">{item.text}</span>
-            <span
-              class="a-select__tag-close"
-              role="button"
-              tabindex="-1"
-              aria-label={'Remove ' + item.text}
-              onclick={(event) => {
-                // remove the value without toggling the dropdown
-                event.stopPropagation();
-                removeValue(item.value);
-              }}
-              onkeydown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  removeValue(item.value);
-                }
-              }}
-            >
+            <button class="a-select__tag-close" type="button" tabindex="-1" {disabled}
+              aria-label={'Remove ' + item.text} onmousedown={event => event.preventDefault()}
+              onclick={() => choose(item.value)}>
               <Icon class="a-icon" aria-hidden="true" icon="ic:round-close" />
-            </span>
+            </button>
           </span>
         {/each}
       </div>
     {/if}
   </div>
-  {#if expanded && !disabled}
-    <div class="a-select-dropdown__wrapper" style="margin-top: 8px">
-      <div id={dropdownId} class="a-select-dropdown" role="listbox" aria-multiselectable={multiple || undefined}>
-        {#each items as item}
-          <div
-            class="a-select-dropdown__item {isItemSelected(item) ? 'a-select-dropdown__item--selected' : ''}"
-            role="option"
-            tabindex="0"
-            aria-selected={isItemSelected(item)}
-            onmousedown={(event) => event.preventDefault()}
-            onclick={() => update(item)}
-            onkeydown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                update(item);
-              }
-            }}
-          >
+  {#if expanded}
+    <div bind:this={popup} id={dropdownId} class="a-select-dropdown__wrapper" role="listbox" tabindex="-1"
+      aria-label={label} aria-multiselectable={multiple || undefined} onmousedown={event => event.preventDefault()}>
+      <div class="a-select-dropdown">
+        {#each items as item, index (item.value)}
+          <!-- svelte-ignore a11y_click_events_have_key_events (the combobox handles all option keys) -->
+          <div class="a-select-dropdown__item" id={dropdownId + '-' + index} role="option" tabindex="-1"
+            class:a-select-dropdown__item--selected={selection.selected.has(item.value)}
+            class:a-select-dropdown__item--active={active === index}
+            aria-selected={selection.selected.has(item.value)} onclick={() => choose(item.value)}>
             <span class="a-select-dropdown__item-text">{item.text}</span>
-            {#if multiple && isItemSelected(item)}
+            {#if multiple && selection.selected.has(item.value)}
               <Icon class="a-select-dropdown__item-check a-icon" aria-hidden="true" icon="ic:round-check" />
             {/if}
           </div>

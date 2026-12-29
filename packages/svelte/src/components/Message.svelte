@@ -1,9 +1,10 @@
 <script lang="ts">
+  import type { IconLike } from '../types';
   import Icon from '@iconify/svelte';
   let {
     type = 'default',
     content = '',
-    icon = '',
+    icon = '' as IconLike,
     showIcon = true,
     round = false,
     class: className = '',
@@ -20,7 +21,7 @@
   const displayIcon = $derived(showIcon && !!iconName);
 </script>
 
-<div class="a-message a-message--{type} {displayIcon ? 'a-message--has-icon' : ''} {round ? 'a-message--round' : ''} {className}" role="dialog">
+<div class="a-message a-message--{type} {displayIcon ? 'a-message--has-icon' : ''} {round ? 'a-message--round' : ''} {className}" role={type === 'error' || type === 'warning' ? 'alert' : 'status'}>
   {#if displayIcon}
     <div class="a-message__icon">
       <Icon aria-hidden="true" icon={iconName} />

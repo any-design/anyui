@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { activateOnKey } from '../internal/a11y.js';
   let {
-    label = '',
+    label = undefined,
+    disabled = false,
     value = undefined,
     selected = undefined,
     modelValue = undefined,
@@ -8,21 +10,22 @@
     children = undefined,
     onClick = undefined,
   } = $props();
-  const current = $derived(selected ?? modelValue);
+  const checked = $derived(typeof selected === 'boolean' ? selected : value != null && (selected ?? modelValue) === value);
+  const activate = (event: MouseEvent | KeyboardEvent) => {
+    if (!disabled) onClick?.(event, value);
+  };
 </script>
 
 <div
-  class="a-radio-button {current === value ? 'a-radio-button--selected' : ''} {className}"
+  class="a-radio-button {className}"
+  class:a-radio-button--selected={checked}
+  class:a-radio-button--disabled={disabled}
   role="radio"
-  tabindex="0"
-  aria-checked={current === value}
-  onclick={(event) => onClick?.(event, value)}
-  onkeydown={(event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onClick?.(event, value);
-    }
-  }}
+  tabindex={disabled ? -1 : 0}
+  aria-checked={checked}
+  aria-disabled={disabled || undefined}
+  onclick={activate}
+  onkeydown={(event) => { if (!disabled) activateOnKey(event, activate); }}
 >
-  {#if children}{@render children()}{:else}{label}{/if}
+  {#if children}{@render children()}{:else}{label ?? value}{/if}
 </div>

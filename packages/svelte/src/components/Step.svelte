@@ -1,6 +1,6 @@
 <script lang="ts">
   let {
-    steps = 2,
+    steps = 2 as number | string[],
     current = 1,
     finishColor = '',
     class: className = '',
