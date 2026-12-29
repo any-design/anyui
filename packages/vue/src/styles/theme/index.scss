@@ -15,6 +15,14 @@
   --anim-duration: #{$anim-duration};
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --anim-duration: 0ms;
+    --anim-duration-quick: 0ms;
+    --anim-duration-slow: 0ms;
+  }
+}
+
 #{$dark-theme-selector} {
   @include generate-colors($dark-colors, $alphas, $dark-lightness-adjustments);
 }

@@ -1,92 +1,135 @@
-// Optional liquid glass style.
-//
-// Enable globally:        <html data-anyui-style="glass">
-// Enable for a subtree:   <div class="a-glass">...</div>
-//
-// It works purely by overriding the surface indirection tokens defined in
-// tokens.scss, so components need no glass-specific code. Floating elements
-// teleported to <body> (popper, message, select dropdown) only pick the style
-// up in global mode.
-//
-// The recipe follows Apple's liquid glass cues: heavy blur with boosted
-// saturation and a slight brightness lift (the "lensing" feel), a bright
-// specular top edge, a faint inner rim for material thickness, and floating
-// frosted pills for hovered / selected menu items.
-
-@use './global/vars.scss' as *;
+// Apply to <html data-anyui-style="glass"> or a subtree with .a-glass.
+// Teleported overlays outside the subtree inherit only the global theme.
 @use './color/vars.scss' as *;
-
-@mixin glass-surface-light {
-  --a-glass-surface-base: color-mix(in srgb, var(--bg-bright) 35%, #fff);
-  --a-surface: color-mix(in srgb, var(--a-glass-surface-base) 88%, transparent);
-  --a-surface-control: color-mix(in srgb, var(--a-glass-surface-base) 94%, transparent);
-  --a-surface-input: color-mix(in srgb, var(--a-glass-surface-base) 90%, transparent);
-  // keep light overlays airy; a heavy dark mask makes translucent panels read gray
-  --mask: color-mix(in srgb, var(--text) 18%, transparent);
-  // moderate blur: cost grows with radius, and large panels are the only
-  // backdrop-filter consumers — small controls stay blur-free for performance
-  --a-surface-backdrop: blur(18px) saturate(1.7);
-  --a-surface-border-color: color-mix(in srgb, #fff 46%, transparent);
-  // specular top edge + thickness rim + soft bottom sheen
-  --a-surface-highlight:
-    inset 0 1px 1px color-mix(in srgb, #fff 62%, transparent),
-    inset 0 -1px 1px color-mix(in srgb, #fff 12%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent);
-
-  // menu / list items: frosted pills instead of flat tints
-  --a-item-hover-bg: color-mix(in srgb, #fff 30%, transparent);
-  --a-item-selected-bg: color-mix(in srgb, #fff 44%, transparent);
-  --a-item-selected-gradient: none;
-  --a-item-selected-color: var(--text);
-  --a-item-selected-text-shadow: none;
-  --a-item-selected-highlight:
-    inset 0 1px 0 color-mix(in srgb, #fff 75%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, #fff 28%, transparent);
-  --a-item-selected-shadow: 0 2px 10px var(--shadow-10);
-
-  // tinted banners (alert) keep their tint but go translucent
-  --a-alert-surface: color-mix(in srgb, var(--a-glass-surface-base) 48%, transparent);
-}
-
-@mixin glass-surface-dark {
-  --a-surface: color-mix(in srgb, var(--bg-bright) 50%, transparent);
-  --a-surface-control: color-mix(in srgb, var(--bg-bright) 78%, transparent);
-  --a-surface-input: color-mix(in srgb, var(--bg-semi-light) 70%, transparent);
-  --a-surface-backdrop: blur(20px) saturate(1.45) brightness(1.1);
-  --a-surface-border-color: color-mix(in srgb, #fff 16%, transparent);
-  --a-surface-highlight:
-    inset 0 1px 1px color-mix(in srgb, #fff 22%, transparent),
-    inset 0 -1px 1px color-mix(in srgb, #fff 5%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, #fff 7%, transparent);
-
-  --a-item-hover-bg: color-mix(in srgb, #fff 9%, transparent);
-  --a-item-selected-bg: color-mix(in srgb, #fff 15%, transparent);
-  --a-item-selected-gradient: none;
-  --a-item-selected-color: var(--text);
-  --a-item-selected-text-shadow: none;
-  --a-item-selected-highlight:
-    inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, #fff 10%, transparent);
-  --a-item-selected-shadow: 0 2px 10px var(--shadow-20);
-
-  --a-alert-surface: color-mix(in srgb, var(--bg-bright) 28%, transparent);
-}
 
 html[data-anyui-style='glass'],
 .a-glass {
-  @include glass-surface-light;
+  // Keep the fill a color so consumers can still mix it into other tints.
+  // Only large surfaces sample the backdrop. The directional reflection and
+  // the two fine edges are painted with the surface, without a second blur.
+  --a-glass-base: color-mix(in srgb, var(--bg-bright) 36%, #fff);
+  --a-surface: color-mix(in srgb, var(--a-glass-base) 77%, transparent);
+  --a-surface-control: color-mix(in srgb, var(--a-glass-base) 82%, transparent);
+  --a-surface-input: color-mix(in srgb, var(--a-glass-base) 78%, transparent);
+  --a-surface-backdrop: blur(14px) saturate(1.55);
+  --a-surface-border-color: rgb(255 255 255 / 48%);
+  --a-surface-sheen: linear-gradient(132deg, rgb(255 255 255 / 40%), transparent 34%,
+    transparent 68%, rgb(255 255 255 / 22%));
+  --a-surface-highlight:
+    inset 0 1px 0 rgb(255 255 255 / 88%),
+    inset 0 -1px 0 rgb(255 255 255 / 38%);
+  --a-control-sheen: linear-gradient(170deg, rgb(255 255 255 / 42%), transparent 65%);
+  --a-alert-surface: color-mix(in srgb, var(--a-glass-base) 90%, transparent);
+  --mask: color-mix(in srgb, var(--text) 24%, transparent);
+  --line: color-mix(in srgb, var(--text) 12%, transparent);
+  --a-shadow-xs: 0 1px 2px #182a4512, 0 3px 8px -3px #182a451a;
+  --a-shadow-sm: 0 2px 5px -1px #182a4512, 0 10px 26px -8px #182a452b;
+  --a-shadow-md: 0 3px 8px -2px #182a4512, 0 16px 36px -12px #182a4533;
+  --a-shadow-lg: 0 6px 14px -4px #182a451a, 0 22px 52px -14px #182a4540;
+
+  // Glass can float over either end of the luminance range. Pull muted
+  // labels and accents toward the foreground instead of fading the text.
+  --text-secondary: color-mix(in srgb, var(--text) 82%, #b3c5dd);
+  --text-placeholder: color-mix(in srgb, var(--text) 74%, #b3c5dd);
+  --a-primary-text: color-mix(in srgb, var(--primary) 50%, var(--text));
+  --a-info-text: color-mix(in srgb, var(--info) 52%, var(--text));
+  --a-danger-text: color-mix(in srgb, var(--danger) 58%, var(--text));
+  --a-item-hover-bg: rgb(255 255 255 / 40%);
+  --a-item-selected-bg: color-mix(in srgb, var(--primary) 14%, var(--a-surface-control));
+  --a-item-selected-gradient: var(--a-control-sheen);
+  --a-item-selected-color: var(--a-primary-text);
+  --a-item-selected-text-shadow: none;
+  --a-item-selected-highlight: var(--a-surface-highlight);
+  --a-item-selected-shadow: var(--a-shadow-xs);
+
+  // The moving lens has its own painted rim. Its only animated property
+  // is transform, even when many switches are rendered together.
+  --a-switch-track-sheen:
+    linear-gradient(170deg, rgb(255 255 255 / 28%), transparent 42%, rgb(0 15 52 / 10%) 84%, rgb(255 255 255 / 15%));
+  --a-switch-track-shadow:
+    inset 0 1px 3px rgb(0 18 48 / 28%),
+    inset 0 -1px 0 rgb(255 255 255 / 44%);
+  --a-switch-lift: 0 1px 0 rgb(255 255 255 / 56%);
+  --a-switch-thumb: rgb(245 251 255 / 75%);
+  --a-switch-thumb-sheen:
+    radial-gradient(ellipse 75% 63% at 37% 10%, #fff, transparent 98%),
+    linear-gradient(145deg, #ffffffb3, transparent 68%, #fff 96%);
+  --a-switch-thumb-shadow:
+    inset 0 0 0 1px #ffffffdb,
+    inset 0 -1.5px 2px #395e8740,
+    0 1px 3px #00163252, 0 2px 5px #00163229;
+}
+
+@mixin glass-dark {
+  --a-glass-base: color-mix(in srgb, var(--bg-bright) 55%, #080f20);
+  --a-surface: color-mix(in srgb, var(--a-glass-base) 80%, transparent);
+  --a-surface-input: color-mix(in srgb, var(--bg-semi-light) 85%, transparent);
+  --a-surface-border-color: rgb(255 255 255 / 17%);
+  --a-surface-sheen: linear-gradient(132deg, rgb(255 255 255 / 7%), transparent 34%,
+    transparent 68%, rgb(190 218 255 / 5%));
+  --a-surface-highlight:
+    inset 0 1px 0 rgb(255 255 255 / 23%),
+    inset 0 -1px 0 rgb(255 255 255 / 7%);
+  --a-control-sheen: linear-gradient(170deg, rgb(255 255 255 / 8%), transparent 65%);
+  --mask: rgb(3 7 18 / 54%);
+  --line: rgb(255 255 255 / 14%);
+  --a-shadow-xs: 0 1px 2px #0003, 0 4px 10px -4px #0004;
+  --a-shadow-sm: 0 2px 6px -1px #0003, 0 10px 26px -8px #0005;
+  --a-shadow-md: 0 4px 10px -2px #0003, 0 16px 36px -12px #0006;
+  --a-shadow-lg: 0 6px 16px -4px #0004, 0 22px 52px -14px #0008;
+
+  --text: #f5f8ff;
+  --text-80: rgb(245 248 255 / 88%);
+  --text-secondary: #dce4f0;
+  --text-placeholder: #d0d9e8;
+  --a-primary-text: color-mix(in srgb, var(--primary) 34%, var(--text));
+  --a-info-text: color-mix(in srgb, var(--info) 34%, var(--text));
+  --a-danger-text: color-mix(in srgb, var(--danger) 36%, var(--text));
+  --a-item-hover-bg: rgb(255 255 255 / 9%);
+  --a-item-selected-bg: color-mix(in srgb, var(--primary) 27%, var(--a-surface-control));
+  --a-switch-track-shadow:
+    inset 0 1px 3px rgb(0 9 24 / 45%),
+    inset 0 0 0 1px rgb(255 255 255 / 20%);
+  --a-switch-lift: 0 1px 0 rgb(255 255 255 / 18%);
 }
 
 #{$dark-theme-selector}[data-anyui-style='glass'],
 #{$dark-theme-selector} .a-glass {
-  @include glass-surface-dark;
+  @include glass-dark;
 }
 
 @if $enable-prefer-query {
   @media (prefers-color-scheme: dark) {
     html[data-anyui-style='glass'],
     .a-glass {
-      @include glass-surface-dark;
+      @include glass-dark;
     }
   }
+}
+
+@mixin opaque-glass {
+  html[data-anyui-style='glass'],
+  .a-glass,
+  #{$dark-theme-selector}[data-anyui-style='glass'],
+  #{$dark-theme-selector} .a-glass {
+    --a-surface: var(--bg-bright);
+    --a-surface-control: var(--bg-bright);
+    --a-surface-input: var(--bg-semi-light);
+    --a-alert-surface: var(--bg-bright);
+    --a-surface-backdrop: none;
+    --a-surface-sheen: none;
+    --a-control-sheen: none;
+    --a-surface-border-color: var(--border);
+    --a-switch-track-sheen: none;
+    --a-switch-thumb: #fff;
+    --a-switch-thumb-sheen: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  @include opaque-glass;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @include opaque-glass;
 }

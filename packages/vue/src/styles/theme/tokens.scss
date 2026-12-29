@@ -4,6 +4,25 @@
 
 @use './color/vars.scss' as *;
 
+// Inherit the nearest explicit writing direction. Some CSS build targets
+// lower :dir() to language selectors, which misread nested dir attributes.
+:where([dir='rtl' i]) {
+  --a-inline-sign: -1;
+  --a-inline-end: left;
+}
+:where([dir='ltr' i]) {
+  --a-inline-sign: 1;
+  --a-inline-end: right;
+}
+
+// Indicators are smaller than text. Give their edges enough contrast against
+// both the surrounding panel and the interior of the control.
+:root,
+.a-glass {
+  --a-control-outline: color-mix(in srgb, var(--text-secondary) 70%, var(--border));
+  --a-control-accent: color-mix(in srgb, var(--primary) 50%, var(--a-primary-text));
+}
+
 :root {
   // radius scale — generous roundness is the core of the cute tone
   --a-radius-xs: 6px;
@@ -12,6 +31,22 @@
   --a-radius-lg: 18px;
   --a-radius-xl: 22px;
   --a-radius-full: 999px;
+
+  // type scale — every component text size maps onto one of these steps
+  --a-font-size-xs: 12px; // captions, table headers, small tags, small buttons
+  --a-font-size-sm: 13px; // secondary text, descriptions, small controls
+  --a-font-size: 14px; // body text and default controls
+  --a-font-size-lg: 16px; // large controls, card titles
+  --a-font-size-xl: 18px; // display numerals, large OTP digits
+
+  // control sizing — buttons, inputs, selects, segmented controls and OTP
+  // cells share one height + corner radius per size so they line up in a row
+  --a-control-height-sm: 32px;
+  --a-control-height: var(--comp-height--default, 40px);
+  --a-control-height-lg: var(--comp-height--large, 48px);
+  --a-control-radius-sm: var(--a-radius-sm, 10px);
+  --a-control-radius: var(--a-radius, 14px);
+  --a-control-radius-lg: var(--a-radius-lg, 18px);
 
   // motion
   --anim-duration-quick: 120ms;
@@ -26,8 +61,28 @@
   --a-shadow-md: 0 4px 10px var(--shadow-5), 0 12px 28px -8px var(--shadow-10);
   --a-shadow-lg: 0 8px 16px var(--shadow-6), 0 20px 44px -12px var(--shadow-12);
 
+  // Tinted text sits on light or dark surfaces. Filled controls need a
+  // separate, deeper background to keep their light labels readable.
+  --a-primary-text: color-mix(in srgb, var(--primary) 70%, var(--text));
+  --a-secondary-text: color-mix(in srgb, var(--secondary) 42%, var(--text));
+  --a-info-text: color-mix(in srgb, var(--info) 66%, var(--text));
+  --a-success-text: color-mix(in srgb, var(--success) 42%, var(--text));
+  --a-warn-text: color-mix(in srgb, var(--warn) 43%, var(--text));
+  --a-danger-text: color-mix(in srgb, var(--danger) 72%, var(--text));
+  --a-primary-fill: color-mix(in srgb, var(--primary) 83%, #001220);
+  --a-secondary-fill: color-mix(in srgb, var(--secondary) 46%, #001220);
+  --a-info-fill: color-mix(in srgb, var(--info) 78%, #001220);
+  --a-success-fill: color-mix(in srgb, var(--success) 49%, #001220);
+  --a-warn-fill: color-mix(in srgb, var(--warn) 51%, #001220);
+  --a-danger-fill: color-mix(in srgb, var(--danger) 81%, #001220);
+  --a-item-selected-color: var(--a-primary-text);
+
   // focus ring
   --a-focus-ring: 0 0 0 3px var(--primary-18);
+
+  // compound controls (switch, upload, pagination arrows) fade when disabled;
+  // filled controls (button, input) swap to the disabled fill instead
+  --a-disabled-opacity: 0.64;
 
   // surface indirection layer — the liquid glass theme overrides these,
   // so every surface component picks the style up without per-component code
@@ -39,7 +94,16 @@
   --a-surface-input: var(--bg-semi-light);
   --a-surface-border-color: transparent;
   --a-surface-backdrop: none;
+  --a-surface-sheen: none;
+  --a-control-sheen: none;
   --a-surface-highlight: 0 0 #0000;
+
+  // Neutral track and clear thumb positions in both themes.
+  --a-switch-track: color-mix(in srgb, var(--text-secondary) 66%, var(--bg-bright));
+  --a-switch-thumb: #fff;
+
+  // loading placeholders: neutral fill + a light sweep for the shimmer
+  --a-skeleton-shine: color-mix(in srgb, #fff 72%, transparent);
 }
 
 // Dark theme keeps the cute depth: pure black drop shadows vanish on a dark
@@ -47,6 +111,13 @@
 // faint light hairline + top sheen for definition, and the primary glow gets
 // a touch stronger.
 @mixin dark-tokens {
+  --a-primary-text: color-mix(in srgb, var(--primary) 52%, var(--text));
+  --a-secondary-text: color-mix(in srgb, var(--secondary) 58%, var(--text));
+  --a-info-text: color-mix(in srgb, var(--info) 54%, var(--text));
+  --a-success-text: color-mix(in srgb, var(--success) 74%, var(--text));
+  --a-warn-text: color-mix(in srgb, var(--warn) 76%, var(--text));
+  --a-danger-text: color-mix(in srgb, var(--danger) 52%, var(--text));
+
   --a-shadow-xs: 0 1px 3px var(--shadow-30), 0 3px 10px var(--shadow-24);
   --a-shadow-sm: 0 2px 8px var(--shadow-30), 0 8px 22px -4px var(--shadow-36);
   --a-shadow-md: 0 4px 12px var(--shadow-30), 0 14px 34px -8px var(--shadow-40);
@@ -56,6 +127,9 @@
   --a-surface-highlight: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
 
   --a-focus-ring: 0 0 0 3px var(--primary-30, var(--primary-18));
+
+  --a-switch-track: color-mix(in srgb, var(--text-secondary) 44%, var(--bg-bright));
+  --a-skeleton-shine: color-mix(in srgb, #fff 7%, transparent);
 }
 
 #{$dark-theme-selector} {

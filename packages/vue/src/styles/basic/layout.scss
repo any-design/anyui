@@ -44,16 +44,19 @@ body::-webkit-scrollbar-corner {
   min-height: 100vh;
 }
 
-div,
-span,
-p,
-a,
-input,
-button,
-textarea,
-pre {
+// Text color and font are set once and inherited, so a component (or app)
+// that colors a container colors its text and currentColor icons too.
+// Per-element resets here used to override inheritance on every div/span/a.
+body {
   color: var(--text);
   font-family: var(--font-normal);
+}
+
+// form controls don't inherit typography by default; zero specificity keeps
+// every component and app rule in charge
+:where(input, button, textarea, select) {
+  color: inherit;
+  font-family: inherit;
 }
 
 p {

@@ -17,6 +17,20 @@ AnyUI 的视觉语言围绕“可爱、清爽、现代”展开，并通过一�
 | `--a-radius-xl` | `22px` | 卡片、面板 |
 | `--a-radius-full` | `999px` | 胶囊、圆点、圆形控件 |
 
+## 控件与文字
+
+| 尺寸 | 高度 | 圆角 |
+| --- | --- | --- |
+| 小 | `--a-control-height-sm` 32px | `--a-control-radius-sm` 10px |
+| 默认 | `--a-control-height` 40px | `--a-control-radius` 14px |
+| 大 | `--a-control-height-lg` 48px | `--a-control-radius-lg` 18px |
+
+字号从 `--a-font-size-xs`、`--a-font-size-sm`、`--a-font-size` 到 `--a-font-size-lg`、`--a-font-size-xl`，分别为 12、13、14、16 和 18px。`--a-disabled-opacity` 控制禁用状态的透明度，`--a-skeleton-shine` 控制骨架屏高光。
+
+`--a-control-outline` 控制未选中的复选框和单选框的轮廓。`--a-control-accent` 控制选中轮廓、单选圆点、滑块边缘及加载指示器的颜色。
+
+`--a-primary-text` 用于表面上的彩色文字，`--a-primary-fill` 用于承载浅色文字的实色背景。`secondary`、`info`、`success`、`warn` 和 `danger` 也提供这两种令牌。自定义配色时，请在亮色、暗色和玻璃模式下分别检查对比度。
+
 ## 动效
 
 | Token | 默认值 | 用途 |
@@ -26,6 +40,8 @@ AnyUI 的视觉语言围绕“可爱、清爽、现代”展开，并通过一�
 | `--anim-duration-slow` | `320ms` | 弹入动画 |
 | `--a-ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | 按压与弹入时的轻微回弹 |
 | `--a-ease-soft` | `cubic-bezier(0.22, 0.61, 0.36, 1)` | 聚焦与颜色变化的柔和缓动 |
+
+系统开启“减少动态效果”时，主题将上述三种过渡时长设为 `0ms`。加载圆点、旋转图标和进度指示器会保持可见，停止循环动画。
 
 ## 阴影
 
@@ -46,11 +62,14 @@ AnyUI 的阴影柔和、扩散，不制造尖锐边缘。每一层阴影都基�
 
 ## 表面抽象层
 
-这些令牌驱动可选的 [liquid glass 风格](#liquid-glass)。组件不会硬编码表面样式，而是读取：
+[液态玻璃](#liquid-glass)通过以下令牌区分大面板和小控件。
 
 | Token | 默认值 | 含义 |
 | --- | --- | --- |
-| `--a-surface` | `var(--bg-bright)` | 抬起表面背景，例如按钮、卡片、菜单 |
+| `--a-surface` | `var(--bg-bright)` | 卡片、菜单和弹窗的背景色 |
+| `--a-surface-control` | `var(--bg-bright)` | 按钮、标签等小控件的背景色 |
+| `--a-surface-sheen` | `none` | 面板的静态反光渐变 |
+| `--a-control-sheen` | `none` | 小控件的静态高光 |
 | `--a-surface-input` | `var(--bg-semi-light)` | 表单字段背景 |
 | `--a-surface-border-color` | `transparent` | 表面的 1px 边线 |
 | `--a-surface-backdrop` | `none` | `backdrop-filter` 值 |
@@ -58,13 +77,13 @@ AnyUI 的阴影柔和、扩散，不制造尖锐边缘。每一层阴影都基�
 
 ## 菜单项状态
 
-菜单与列表中的 hover / selected 状态（popup menu、select dropdown、list menu）读取另一组抽象令牌。它们默认不定义，每个组件会回退到自己的经典样式；只有 liquid glass 主题会设置它们，把选中项变成带高光边缘的磨砂胶囊。
+菜单与列表在悬停或选中时使用下列令牌。玻璃模式为选中项添加主题色和内侧高光。
 
 | Token | Glass 行为 |
 | --- | --- |
 | `--a-item-hover-bg` | hover 时的半透明白色覆盖 |
 | `--a-item-selected-bg` | 磨砂胶囊背景 |
-| `--a-item-selected-gradient` | 设置为 `none`，禁用经典渐变 |
+| `--a-item-selected-gradient` | 选中项的静态高光渐变 |
 | `--a-item-selected-color` | 选中文本颜色 |
 | `--a-item-selected-text-shadow` | glass 下设置为 `none` |
 | `--a-item-selected-highlight` | 内侧高光边缘 |
@@ -72,19 +91,23 @@ AnyUI 的阴影柔和、扩散，不制造尖锐边缘。每一层阴影都基�
 
 ## Liquid glass
 
-全局启用：
+在根元素上启用全局样式。
 
 ```html
 <html data-anyui-style="glass">
 ```
 
-也可以局部启用：
+在容器上加类名可以只影响它的子树。
 
 ```html
 <div class="a-glass">...</div>
 ```
 
-Glass 主题只覆盖上面的表面令牌（使用 `color-mix()` 叠加主题色，并附带 `backdrop-filter`），所以它可以和任何自定义主题、暗色模式一起组合。被传送到 `<body>` 的浮层元素（popper、message、select dropdown）只有在全局模式下才会继承该风格。
+大面板使用一层背景模糊和静态反光。按钮、输入框、步骤圆点与开关只绘制底色和高光。开关的轨道和滑块可以通过 `--a-switch-track` 与 `--a-switch-thumb` 调整。浅色和深色主题会分别调整辅助文字和强调色，便于在明暗不同的背景上阅读。
+
+开启降低透明度、增强对比度或强制颜色时，玻璃面板改用不透明底色。不支持背景模糊的浏览器也会使用该回退样式。若列表中包含大量卡片，可以在列表容器上设置 `--a-surface-backdrop: none` 来关闭这些卡片的背景模糊。
+
+渲染到 `<body>` 的浮层在局部容器外，需要开启全局样式才能使用玻璃效果。
 
 ## 覆盖令牌
 

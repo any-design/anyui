@@ -21,7 +21,13 @@ $invert-text-btn: false !default;
     $alpha: color.alpha($value);
     $dark-color: null;
 
-    @if $chroma <= $gray-chroma-limit {
+    // Pin neutral text to readable tones even on elevated dark surfaces.
+    @if $name == 'text' or $name == 'text-secondary' or $name == 'text-placeholder' or $name == 'text-disabled' {
+      $tones: (text: 94, text-secondary: 79, text-placeholder: 73, text-disabled: 66);
+      $dark-color: hcta($hue, $chroma, map.get($tones, $name), $alpha);
+    } @else if $name == 'bg-disabled' {
+      $dark-color: hcta($hue, $chroma * 0.8, 16, $alpha);
+    } @else if $chroma <= $gray-chroma-limit {
       // invert black and white
       @if $tone >= $white-tone-limit or $tone <= $black-tone-limit {
         // specific rules
@@ -29,7 +35,7 @@ $invert-text-btn: false !default;
           @if $invert-text-btn {
             $dark-color: hcta($hue, $chroma, 100 - $tone * 0.98, $alpha);
           } @else {
-            $dark-color: hcta($hue, $chroma, $tone * 0.92, $alpha);
+            $dark-color: hcta($hue, $chroma, $tone * 0.98, $alpha);
           }
         } @else if (($name == 'shadow' or $name == 'shadow-w')) {
           @if $tone <= 10 {
@@ -42,16 +48,10 @@ $invert-text-btn: false !default;
           $dark-color: hcta($hue, $chroma * 0.9, 100 - $tone * 0.98, $alpha);
         }
       } @else {
-        // specifc
-        @if ($name == 'bg-disabled' and $tone >= 80) {
-          $dark-color: hcta($hue, $chroma * 0.8, $tone * 0.16, $alpha);
+        @if $tone > 75 {
+          $dark-color: hcta($hue, $chroma * 0.8, $tone * 0.4, $alpha);
         } @else {
-          // make gray color deeper
-          @if $tone > 75 {
-            $dark-color: hcta($hue, $chroma * 0.8, $tone * 0.4, $alpha);
-          } @else {
-            $dark-color: hcta($hue, $chroma * 0.8, $tone * 0.58, $alpha);
-          }
+          $dark-color: hcta($hue, $chroma * 0.8, $tone * 0.58, $alpha);
         }
       }
     } @else {
@@ -77,11 +77,11 @@ $default-colors: (
   bg-hover: color.adjust($default-bg, $lightness: -2.5%),
   bg-active: color.adjust($default-bg, $lightness: -3.75%),
   bg-readonly: #f0f0f3,
-  bg-disabled: #dadadc,
+  bg-disabled: #e6e9ef,
   text: #202426,
-  text-secondary: #909293,
-  text-disabled: #a0a1a4,
-  text-placeholder: #aeaeae,
+  text-secondary: #505a68,
+  text-disabled: #606874,
+  text-placeholder: #5e6875,
   text-btn: #fdfdfe,
   text-white: #fafbfd,
   icon-fill: #a6a8a9,

@@ -39,7 +39,25 @@ Use the shared tokens instead of one-off values:
 - Focus: `--a-focus-ring`.
 - Surfaces: `--a-surface`, `--a-surface-control`, `--a-surface-input`, `--a-surface-border-color`, `--a-surface-backdrop`, `--a-surface-highlight`.
 
+- Type scale: `--a-font-size-xs` (12), `--a-font-size-sm` (13), `--a-font-size` (14), `--a-font-size-lg` (16), `--a-font-size-xl` (18).
+- Control sizing: `--a-control-height-sm|--a-control-height|--a-control-height-lg` (32 / 40 / 48) with `--a-control-radius-sm|--a-control-radius|--a-control-radius-lg` (10 / 14 / 18).
+- Disabled fade for compound controls: `--a-disabled-opacity`.
+
 Source token files live under `packages/vue/src/styles/theme/`. Root `styles/` files are build outputs.
+
+## Sizing System
+
+Every component maps onto these steps; avoid one-off values such as 15px text or 42px controls.
+
+- Controls (button, progress button, input, select, input number, autocomplete, segmented control, OTP cells): small / default / large = 32 / 40 / 48px tall, corners 10 / 14 / 18px, text 12 / 14 / 16px. `round` switches to `--a-radius-full`. Borders sit inside the height (`box-sizing: border-box`), so a bordered and a borderless control are the same height.
+- Nested elements stay concentric: inner radius = outer radius - inset, for example `calc(var(--a-control-radius) - 5px)`.
+- Tags sit one step below controls: 20 / 24 / 28px tall, 12 / 13 / 14px text, rounded by default and a pill with `round`.
+- Text: body and control text 14px; secondary text and descriptions 13px; captions, table headers and small controls 12px; card and dialog titles 16px at weight 700; inline titles (alert, toast, accordion, item) 14px at weight 600. Do not change font weight between states, because it shifts layout; show active and selected states with color, fill or an indicator.
+- Floating menu rows (select, dropdown menu, popup menu, autocomplete, list menu): 36px tall (8px 12px padding, 20px line height), 10px corners, 2px between rows, inside a 6px-padded surface with 14px corners.
+- Surface radius hierarchy: modal-level surfaces such as cards and dialogs use `--a-radius-xl`; framed containers such as tables, list views, accordions, drawers and toasts use `--a-radius-lg`; menus, alerts, messages and scroll areas use `--a-radius`; tooltips and menu rows use `--a-radius-sm`.
+- Disabled: filled controls swap to `--bg-disabled` and `--text-disabled`; compound controls fade with `--a-disabled-opacity`. Both use `cursor: not-allowed` and drop hover and press motion.
+- Layout: components fill but never exceed their container (`max-width: 100%`, `min-width: 0` on flex children) and stay usable at 390px wide. Prefer wrapping or stacking on narrow screens over horizontal scrolling.
+- Text color and font inherit from `body`. Set `color` on a component root or on the text element itself; never rely on a global per-element reset.
 
 ## Component Styling
 
@@ -114,4 +132,7 @@ Before finishing visual work, inspect:
 - light and dark themes;
 - solid and liquid glass styles;
 - responsive behavior in docs and testground panels;
-- text overflow inside buttons, tabs, tags, cards, and menu items.
+- text overflow inside buttons, tabs, tags, cards, and menu items;
+- side-by-side alignment: a button, input, select and segmented control of the same size share one height and corner radius;
+- keyboard access: every interactive control is reachable with Tab, shows `--a-focus-ring` on `:focus-visible`, and radio-style groups use one tab stop with arrow keys;
+- no horizontal overflow at 390px and 1500px widths, and identical metrics across the Vue, React and Svelte panels.
