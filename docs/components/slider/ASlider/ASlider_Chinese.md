@@ -2,6 +2,8 @@
 
 `ASlider` 是数值滑块。通过 `v-model` 绑定值，用 `min`、`max`、`step` 进行约束，并在拖动时显示实时提示。可用于音量、透明度、价格区间或任何有界的数值输入。
 
+方向键按步长调节数值，步长以最小值为起点，也支持小数起点。Home 选中最小值，End 选中最大值。
+
 ## 引入
 
 ```ts
@@ -16,7 +18,7 @@ import { Slider } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <ASlider v-model="volume" />
+  <ASlider v-model="volume" aria-label="音量" />
   <p>音量：{{ volume }}</p>
 </template>
 
@@ -34,7 +36,7 @@ const volume = ref(30);
 
 ```vue
 <template>
-  <ASlider v-model="price" :min="0" :max="1000" :step="50" />
+  <ASlider v-model="price" aria-label="价格" :min="0" :max="1000" :step="50" />
 </template>
 
 <script setup>
@@ -49,7 +51,7 @@ const price = ref(250);
 
 ```vue
 <template>
-  <ASlider v-model="opacity" :show-tooltip="false" disabled />
+  <ASlider v-model="opacity" aria-label="不透明度" :show-tooltip="false" disabled />
 </template>
 
 <script setup>

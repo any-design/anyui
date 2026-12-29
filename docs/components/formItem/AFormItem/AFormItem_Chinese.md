@@ -53,7 +53,9 @@ const model = reactive({ username: '', password: '' });
 </script>
 ```
 
-### 插槽中放置任意控件
+#字段标签会自动关联到内部的 AnyUI 控件。单击标签可聚焦输入框或组合控件中的当前选项。校验失败时，控件通过 `aria-invalid` 标记错误，并用 `aria-describedby` 关联提示。如果手动设置了控件的 `id`，请在表单项上设置匹配的 `for`。
+
+## 插槽中放置任意控件
 
 默认插槽可以放任意输入控件 —— 选择器、多行文本、滑块等。
 
@@ -78,6 +80,7 @@ const model = reactive({ country: '' });
 | --- | --- | --- | --- |
 | `prop` | String | undefined | 该字段绑定的模型键（用于校验）。 |
 | `label` | String | undefined | 标签文本。 |
+| `for` | String | undefined | 指定目标控件的 `id`。React 使用 `htmlFor`。 |
 
 ## 插槽
 

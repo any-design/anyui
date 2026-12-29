@@ -47,8 +47,8 @@ Use `disabled` to grey out the field and `readonly` to make it selectable but no
 ```vue
 <template>
   <div class="demo-col">
-    <AInput model-value="read only" readonly />
-    <AInput model-value="disabled" disabled />
+    <AInput model-value="read only" readonly aria-label="Read-only value" />
+    <AInput model-value="disabled" disabled aria-label="Disabled value" />
     <AInput placeholder="Borderless" borderless />
   </div>
 </template>
@@ -92,7 +92,7 @@ const search = () => console.log(q.value);
 
 <style scoped>
 .input-prefix {
-  color: var(--text-placeholder);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -116,8 +116,8 @@ const search = () => console.log(q.value);
 | `max / min` | Number | undefined | Native numeric bounds (for `type="number"`). |
 | `maxlength / minlength` | Number | undefined | Native length constraints. |
 | `autocomplete` | String | 'off' | Native autocomplete attribute. |
-| `prefixPadding / postfixPadding` | Number | undefined | Manual padding (px) for the prefix/postfix area when `measureSlots` is off. |
-| `measureSlots` | Boolean | true | Auto-measure prefix/postfix slot widths to pad the text area. (Vue only.) |
+| `prefixPadding / postfixPadding` | Number | undefined | Padding inside the prefix and postfix slots, in pixels. |
+| `measureSlots` | Boolean | true | Reserve space for prefix and postfix content. The trailing action is always measured. |
 
 ## Events
 

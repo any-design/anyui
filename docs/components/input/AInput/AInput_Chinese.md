@@ -47,8 +47,8 @@ const value = ref('');
 ```vue
 <template>
   <div class="demo-col">
-    <AInput model-value="只读" readonly />
-    <AInput model-value="禁用" disabled />
+    <AInput model-value="只读" readonly aria-label="只读内容" />
+    <AInput model-value="禁用" disabled aria-label="禁用内容" />
     <AInput placeholder="无边框" borderless />
   </div>
 </template>
@@ -92,7 +92,7 @@ const search = () => console.log(q.value);
 
 <style scoped>
 .input-prefix {
-  color: var(--text-placeholder);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -116,8 +116,8 @@ const search = () => console.log(q.value);
 | `max / min` | Number | undefined | 数值上下界（用于 `type="number"`）。 |
 | `maxlength / minlength` | Number | undefined | 原生长度约束。 |
 | `autocomplete` | String | 'off' | 原生 autocomplete 属性。 |
-| `prefixPadding / postfixPadding` | Number | undefined | `measureSlots` 关闭时，前后缀区域的手动内边距（px）。 |
-| `measureSlots` | Boolean | true | 自动测量前后缀插槽宽度以填充文本区域。（仅 Vue。） |
+| `prefixPadding / postfixPadding` | Number | undefined | 前后缀插槽的内边距（px）。 |
+| `measureSlots` | Boolean | true | 自动测量前后缀宽度，为输入文字留出空间。尾部按钮始终会被测量。 |
 
 ## 事件
 

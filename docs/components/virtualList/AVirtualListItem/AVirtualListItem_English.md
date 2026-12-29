@@ -1,39 +1,29 @@
 # AVirtualListItem
 
-AVirtualListItem is the default row renderer used inside AVirtualList.
+`AVirtualList` wraps each visible row in `AVirtualListItem` to measure its height. Use the list’s default slot to customize row content. Adding a second wrapper inside that slot is unnecessary.
 
-## Import
-
-```ts
-import { VirtualListItem } from '@any-design/anyui/vue';
-```
-
-For React and Svelte, import from `@any-design/anyui/react` and `@any-design/anyui/svelte` respectively — the component API is identical.
-
-## Basic Usage
+## Standalone row
 
 ```vue
-<template>
-  <AVirtualListItem />
-</template>
-
 <script setup>
 import { VirtualListItem } from '@any-design/anyui/vue';
 </script>
+
+<template>
+  <VirtualListItem>Project notes</VirtualListItem>
+</template>
 ```
+
+React and Svelte export `VirtualListItem` from `@any-design/anyui/react` and `@any-design/anyui/svelte`. Pass the row content as children.
 
 ## Props
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | String | undefined | Optional text label. |
+| `item` | Object | undefined | The measured row supplied by the list. Its `id` and `__listIndex` set the wrapper’s `data-id` and `data-index`. Omit it for standalone content. |
 
 ## Slots
 
 | Slot | Props | Description |
 | --- | --- | --- |
-| `default` | — | Custom row content. |
-
-## Notes
-
-Rarely used directly — the `default` slot of AVirtualList is the preferred way to render rows.
+| `default` | — | Row content. |

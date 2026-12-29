@@ -1,6 +1,6 @@
 # AGradientText
 
-`AGradientText` 用渐变填充文字。默认使用品牌 `--primary` 与 `--secondary` 颜色，你也可以传入完整的 CSS 渐变字符串、调整分割位置、添加柔光并控制字号。
+`AGradientText` 用渐变填充文字。默认使用随主题切换的 `--a-primary-text` 与 `--a-secondary-text` 文字色，你也可以传入完整的 CSS 渐变字符串、调整分割位置、添加柔光并控制字号。
 
 ## 引入
 
@@ -26,7 +26,7 @@ import { GradientText } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <AGradientText :primary-color="'#ff6b6b'" :secondary-color="'#7c3aed'" size="28">
+  <AGradientText :primary-color="'var(--a-danger-text)'" :secondary-color="'var(--a-primary-text)'" size="28">
     自定义渐变
   </AGradientText>
 </template>
@@ -38,7 +38,7 @@ import { GradientText } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <AGradientText gradient="linear-gradient(90deg, #f093fb, #f5576c)" size="36">
+  <AGradientText gradient="linear-gradient(90deg, var(--a-info-text), var(--a-success-text))" size="36">
     线性扫光
   </AGradientText>
 </template>
@@ -59,8 +59,8 @@ import { GradientText } from '@any-design/anyui/vue';
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `gradient` | String | '' | 自定义 CSS 渐变（覆盖颜色）。 |
-| `primaryColor` | String | 'var(--primary)' | 主渐变色。 |
-| `secondaryColor` | String | 'var(--secondary)' | 次渐变色。 |
+| `primaryColor` | String | 'var(--a-primary-text, var(--primary))' | 主渐变色。 |
+| `secondaryColor` | String | 'var(--a-secondary-text, var(--secondary))' | 次渐变色。 |
 | `reverseGradient` | Boolean | false | 交换颜色顺序。 |
 | `splitPercent` | Number | 30 | 颜色分割位置（百分比）。 |
 | `glow` | Boolean | false | 添加柔光。 |

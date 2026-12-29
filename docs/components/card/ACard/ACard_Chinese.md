@@ -14,11 +14,11 @@ import { Card } from '@any-design/anyui/vue';
 
 ## 基础用法
 
-一个全功能卡片：自定义 `header` 插槽、正文内容、带操作的 `footer` 插槽、`link` 让整张卡片可点击导航，以及 `clean` 让正文图片贴边显示。
+一个全功能卡片：自定义 `header` 插槽、正文内容、带操作的 `footer` 插槽以及 `clean` 让正文图片贴边显示。
 
 ```vue
 <template>
-  <ACard width="320" link="/docs/getting-started" clean>
+  <ACard :width="320" clean>
     <template #header>
       <strong>通知</strong>
     </template>
@@ -26,13 +26,17 @@ import { Card } from '@any-design/anyui/vue';
       style="height:120px;background:linear-gradient(135deg,var(--primary),var(--info));"
     ></div>
     <template #footer>
-      <AButton type="primary" size="small">保存设置</AButton>
+      <div style="padding:12px 16px">
+        <AButton type="primary" size="small">保存设置</AButton>
+      </div>
     </template>
   </ACard>
 </template>
 ```
 
 用 `title` 属性显示普通标题，用 `header`/`footer` 插槽自定义这两个区域，`link` 让卡片渲染为 `<a>`，`clean` 移除默认正文内边距。
+
+未传 `link` 时，卡片渲染为 `<div>`，可以放入按钮或链接。整张卡片作为链接时，请避免在内部嵌套其他交互控件。
 
 ## 属性
 

@@ -1,6 +1,6 @@
 # ATabs
 
-`ATabs` switches between panels of content. Compose it with `ATab` (the trigger) and `ATabPanel` (the content). The default style highlights the active label directly, while `card` renders the active tab as a filled button. Bind `v-model:modelValue` to track the active tab.
+`ATabs` switches between panels of content. Compose it with `ATab` (the trigger) and `ATabPanel` (the content). The default style marks the active tab with an accent color and a short line, while `card` renders the active tab as a filled button. Bind `v-model:modelValue` to track the active tab.
 
 ## Import
 
@@ -35,7 +35,7 @@ const active = ref(1);
 
 ### Card variant
 
-Set `type="card"` to highlight the active tab as a filled button instead of the default text-only selected state.
+Set `type="card"` to show the active tab as a filled button.
 
 ```vue
 <template>

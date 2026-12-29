@@ -85,6 +85,10 @@ By default clicking the mask closes the dialog. Set `maskClosable="false"` to fo
 </template>
 ```
 
+## Keyboard and focus
+
+Opening the panel moves focus inside. With the mask visible, Tab and Shift+Tab cycle within the topmost panel. Escape acts on the topmost layer. Closing a modal returns focus to its trigger. Setting `:mask-closable="false"` disables both backdrop and Escape dismissal. Provide a close action inside the panel.
+
 ## Props
 
 | Prop | Type | Default | Description |

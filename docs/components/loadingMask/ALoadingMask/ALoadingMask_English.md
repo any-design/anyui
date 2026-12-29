@@ -83,6 +83,25 @@ const run = async () => {
 </script>
 ```
 
+### Fullscreen service
+
+Import `loadingMask` from your framework entry point. Another call to `show` updates the existing mask. Use `finally` to close it even if the request fails.
+
+```ts
+import { loadingMask } from '@any-design/anyui/vue';
+// React    @any-design/anyui/react
+// Svelte   @any-design/anyui/svelte
+
+async function loadRecords() {
+  loadingMask.show({ text: 'Loading…', zIndex: 2000 });
+  try {
+    return await fetch('/api/records');
+  } finally {
+    loadingMask.hide();
+  }
+}
+```
+
 ## Props
 
 | Prop | Type | Default | Description |

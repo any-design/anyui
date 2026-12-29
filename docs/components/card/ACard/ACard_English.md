@@ -14,11 +14,11 @@ With the Vue plugin installed (`app.use(AnyUI)`) you can use `<ACard>` directly.
 
 ## Basic usage
 
-A full-featured card: a custom `header` slot, body content, a `footer` slot with an action, a `link` so the whole surface is navigable, and `clean` so the body image bleeds to the card edges.
+Use a custom header and footer with an action. The `clean` prop lets the image extend to the card edges.
 
 ```vue
 <template>
-  <ACard width="320" link="/docs/getting-started" clean>
+  <ACard :width="320" clean>
     <template #header>
       <strong>Notifications</strong>
     </template>
@@ -26,13 +26,17 @@ A full-featured card: a custom `header` slot, body content, a `footer` slot with
       style="height:120px;background:linear-gradient(135deg,var(--primary),var(--info));"
     ></div>
     <template #footer>
-      <AButton type="primary" size="small">Save preferences</AButton>
+      <div style="padding:12px 16px">
+        <AButton type="primary" size="small">Save preferences</AButton>
+      </div>
     </template>
   </ACard>
 </template>
 ```
 
 Use the `title` prop for a plain header, the `header`/`footer` slots to customize those regions, `link` to render the card as an `<a>`, and `clean` to drop the default body padding.
+
+Without `link`, the card renders a `<div>` and can contain buttons or links. When the entire card is a link, keep other interactive controls outside it.
 
 ## Props
 

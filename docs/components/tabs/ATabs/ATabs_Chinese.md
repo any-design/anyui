@@ -1,6 +1,6 @@
 # ATabs
 
-`ATabs` 用于在不同内容面板之间切换。由 `ATab`（触发器）与 `ATabPanel`（内容）组合使用。默认样式直接高亮当前文字，`card` 变体将激活标签渲染为填充按钮。通过 `v-model:modelValue` 绑定当前激活的标签。
+`ATabs` 用于在不同内容面板之间切换。由 `ATab`（触发器）与 `ATabPanel`（内容）组合使用。默认样式用强调色和短线标明当前标签，`card` 变体将激活标签渲染为填充按钮。通过 `v-model:modelValue` 绑定当前激活的标签。
 
 ## 引入
 
@@ -35,7 +35,7 @@ const active = ref(1);
 
 ### 卡片样式
 
-设置 `type="card"` 将激活标签以填充按钮高亮，区别于默认的文字选中态。
+设置 `type="card"` 后，当前标签显示为填充按钮。
 
 ```vue
 <template>

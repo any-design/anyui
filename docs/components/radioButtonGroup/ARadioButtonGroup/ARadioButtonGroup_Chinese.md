@@ -97,3 +97,5 @@ const onChange = (val) => console.log('范围：', val);
 ## 说明
 
 该包还注册了 `ARadioButton`（以 `RadioButton` 导出），可作为独立的按钮式单选项使用。
+
+选项组只占用一个 Tab 停靠点。用方向键切换选项，用 Home 和 End 选择首项或末项。空间不足时可以横向滚动，选中的按钮会自动进入视口。

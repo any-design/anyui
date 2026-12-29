@@ -2,6 +2,8 @@
 
 `APagination` navigates paged data. Bind a `pagination` object (`{ current, pageSize, total }`) with `v-model:pagination`, and listen to `change` to fetch the next page. `siblingCount` and `boundaryCount` control how many page numbers appear around the current page and at the edges.
 
+Use Tab to focus a page or an arrow button and Enter or Space to activate it. Ellipses mark skipped pages. At the first and last pages, the corresponding arrow is disabled.
+
 ## Import
 
 ```ts

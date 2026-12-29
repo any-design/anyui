@@ -94,12 +94,16 @@ const items = [
 </script>
 ```
 
+## Keyboard controls
+
+Press ↑ or ↓ to open the list and move through options. Home and End jump to the first and last options. Enter or Space commits the highlighted option. Escape dismisses the list without committing. Focus stays on the combobox until Tab moves to the next control. In multiple mode, Backspace removes the last visible tag. A disabled select cannot open or remove tags.
+
 ## Props
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `modelValue` | String \| Number \| Array \| null | '' | Bound value (array when `multiple`). |
-| `items` | Array<{ text, value }> | undefined | Options list. |
+| `items` | Array<{ text, value }> | [] | Options list. |
 | `placeholder` | String | '' | Placeholder text. |
 | `width` | String \| Number | '100%' | Width of the select. |
 | `size` | 'default' \| 'small' \| 'large' | 'default' | Size. |

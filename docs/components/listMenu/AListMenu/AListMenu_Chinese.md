@@ -120,4 +120,4 @@ const groups = {
 
 ## 说明
 
-该包还注册了 `AListMenuItem`（以 `ListMenuItem` 导出）。
+三个框架都导出 `ListMenuItem`，Vue 也注册 `AListMenuItem`。独立使用时，传入 `text` 和 `value`，并将当前选中的值传给 `selected`。它会渲染原生按钮并用 `aria-current` 标记当前项。

@@ -22,14 +22,14 @@ import { Step } from '@any-design/anyui/vue';
     <div class="demo-row" style="justify-content: space-between; margin-bottom: 14px;">
       <div>
         <div
-          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
         >
           Checkout
         </div>
         <div style="margin-top: 4px; font-size: 14px; font-weight: 700;">Payment</div>
       </div>
       <span
-        style="height: 24px; padding: 0 10px; border-radius: 999px; background: var(--primary-12); color: var(--primary); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;"
+        style="height: 24px; padding: 0 10px; border-radius: 999px; background: var(--primary-12); color: var(--a-primary-text); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;"
       >
         第 2 步 / 共 4 步
       </span>
@@ -58,7 +58,7 @@ import { Step } from '@any-design/anyui/vue';
       <div class="demo-row" style="justify-content: space-between; align-items: center; margin-bottom: 18px;">
         <div>
           <div
-            style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+            style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
           >
             Checkout
           </div>
@@ -102,7 +102,7 @@ const move = (delta: number) => {
     <div class="demo-row" style="justify-content: space-between; align-items: center;">
       <div>
         <div
-          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
         >
           Current
         </div>

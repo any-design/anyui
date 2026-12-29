@@ -142,6 +142,20 @@ export const COMPONENTS: ComponentEntry[] = [
     },
   },
   {
+    slug: 'input-number',
+    name: 'InputNumber',
+    folder: 'inputNumber',
+    category: 'form',
+    blurb: { en: 'Numeric field with decimal increments and range limits.', zh: '支持小数步进和范围限制的数字输入框。' },
+  },
+  {
+    slug: 'autocomplete',
+    name: 'Autocomplete',
+    folder: 'autocomplete',
+    category: 'form',
+    blurb: { en: 'Free-text field with local or remote suggestions.', zh: '支持本地和异步建议的自由文本输入框。' },
+  },
+  {
     slug: 'slider',
     name: 'Slider',
     folder: 'slider',
@@ -157,6 +171,13 @@ export const COMPONENTS: ComponentEntry[] = [
   },
 
   // ---- Feedback ----
+  {
+    slug: 'skeleton',
+    name: 'Skeleton',
+    folder: 'skeleton',
+    category: 'feedback',
+    blurb: { en: 'Layout placeholders for content that is loading.', zh: '内容加载期间用于预留空间的占位元素。' },
+  },
   {
     slug: 'alert',
     name: 'Alert',
@@ -253,6 +274,13 @@ export const COMPONENTS: ComponentEntry[] = [
   },
 
   // ---- Display ----
+  {
+    slug: 'badge',
+    name: 'Badge',
+    folder: 'badge',
+    category: 'display',
+    blurb: { en: 'Counts and status dots, standalone or attached to another control.', zh: '展示计数或状态点，可单独使用或附在控件上。' },
+  },
   {
     slug: 'button',
     name: 'Button',
@@ -396,6 +424,13 @@ export const COMPONENTS: ComponentEntry[] = [
   },
 
   // ---- Navigation ----
+  {
+    slug: 'breadcrumb',
+    name: 'Breadcrumb',
+    folder: 'breadcrumb',
+    category: 'navigation',
+    blurb: { en: 'Links to the ancestors of the current page.', zh: '显示当前页面所在的层级路径。' },
+  },
   {
     slug: 'pagination',
     name: 'Pagination',

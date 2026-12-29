@@ -47,7 +47,7 @@ Pass any CSS color to `color` (text) and `bgColor` (background) — useful for s
 ```vue
 <template>
   <div class="demo-row">
-    <ATag color="#fff" bgColor="#16a34a">success</ATag>
+    <ATag color="#fff" bgColor="#15803d">success</ATag>
     <ATag color="#fff" bgColor="#dc2626">error</ATag>
     <ATag color="#1e293b" bgColor="#fde68a">warning</ATag>
   </div>
@@ -61,7 +61,7 @@ Pass any CSS color to `color` (text) and `bgColor` (background) — useful for s
 | `round` | Boolean | false | Pill shape. |
 | `size` | 'default' \| 'small' \| 'large' | 'default' | Tag size. |
 | `color` | String | '' | Text color. |
-| `bgColor` | String | '' | Background color. |
+| `bgColor` | String | '' | Background color. When omitted, the tag uses a light tint of `color` if provided. |
 
 ## Slots
 

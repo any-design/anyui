@@ -14,7 +14,7 @@ import { Progress } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <AProgress :value="40" />
+  <AProgress :value="40" aria-label="Download" />
 </template>
 ```
 
@@ -26,7 +26,7 @@ Use `status` to tint the fill (`primary`, `success`, `warn`, `danger`, `info`) a
 
 ```vue
 <template>
-  <AProgress :value="70" status="success" show-label :format="formatProgress" />
+  <AProgress :value="70" aria-label="Upload" status="success" show-label :format="formatProgress" />
 </template>
 
 <script setup>
@@ -40,8 +40,8 @@ When the exact progress is unknown, use `indeterminate` for a sliding sliver ins
 
 ```vue
 <template>
-  <AProgress :value="55" striped active />
-  <AProgress indeterminate />
+  <AProgress :value="55" aria-label="Processing" striped active />
+  <AProgress indeterminate aria-label="Loading" />
 </template>
 ```
 

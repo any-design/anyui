@@ -78,6 +78,9 @@ const model = reactive({ country: '' });
 | --- | --- | --- | --- |
 | `prop` | String | undefined | Model key this item binds to (used for validation). |
 | `label` | String | undefined | Label text. |
+| `for` | String | undefined | Target control ID. Use `htmlFor` in React. |
+
+The field label targets its AnyUI control automatically. Clicking it focuses the input or the active option of a grouped control. Failed validation sets `aria-invalid` and links the error with `aria-describedby`. If you set the control’s `id` explicitly, set a matching `for` on the form item.
 
 ## Slots
 

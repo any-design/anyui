@@ -120,4 +120,4 @@ const groups = {
 
 ## Notes
 
-The package also registers `AListMenuItem` (exported as `ListMenuItem`).
+All three frameworks export `ListMenuItem`. Vue also registers `AListMenuItem`. For a standalone item, pass `text` and `value` and supply the current value as `selected`. The item renders a native button with `aria-current` on the selected entry.

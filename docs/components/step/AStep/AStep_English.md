@@ -22,14 +22,14 @@ A compact checkout track with the second step active.
     <div class="demo-row" style="justify-content: space-between; margin-bottom: 14px;">
       <div>
         <div
-          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
         >
           Checkout
         </div>
         <div style="margin-top: 4px; font-size: 14px; font-weight: 700;">Payment</div>
       </div>
       <span
-        style="height: 24px; padding: 0 10px; border-radius: 999px; background: var(--primary-12); color: var(--primary); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;"
+        style="height: 24px; padding: 0 10px; border-radius: 999px; background: var(--primary-12); color: var(--a-primary-text); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;"
       >
         Step 2 of 4
       </span>
@@ -58,7 +58,7 @@ Pass an array of strings to label each step.
       <div class="demo-row" style="justify-content: space-between; align-items: center; margin-bottom: 18px;">
         <div>
           <div
-            style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+            style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
           >
             Checkout
           </div>
@@ -102,7 +102,7 @@ Bind `current` to a ref to advance the indicator as the user moves through the f
     <div class="demo-row" style="justify-content: space-between; align-items: center;">
       <div>
         <div
-          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-placeholder);"
+          style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05rem; color: var(--text-secondary);"
         >
           Current
         </div>

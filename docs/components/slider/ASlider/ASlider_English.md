@@ -2,6 +2,8 @@
 
 `ASlider` is a numeric range slider. Bind the value with `v-model`, constrain it with `min`, `max`, and `step`, and show a live tooltip while dragging. Use it for volume, opacity, price ranges, or any bounded numeric input.
 
+Arrow keys move one step from the minimum, including when the minimum is fractional. Home selects the minimum and End selects the maximum.
+
 ## Import
 
 ```ts
@@ -16,7 +18,7 @@ Bind a number with `v-model`; the default range is 0–100.
 
 ```vue
 <template>
-  <ASlider v-model="volume" />
+  <ASlider v-model="volume" aria-label="Volume" />
   <p>Volume: {{ volume }}</p>
 </template>
 
@@ -34,7 +36,7 @@ Set `min`, `max`, and `step` for granular control — here a 0–1000 price slid
 
 ```vue
 <template>
-  <ASlider v-model="price" :min="0" :max="1000" :step="50" />
+  <ASlider v-model="price" aria-label="Price" :min="0" :max="1000" :step="50" />
 </template>
 
 <script setup>
@@ -49,7 +51,7 @@ Use `disabled` to make the slider read-only, and `showTooltip` to hide the dragg
 
 ```vue
 <template>
-  <ASlider v-model="opacity" :show-tooltip="false" disabled />
+  <ASlider v-model="opacity" aria-label="Opacity" :show-tooltip="false" disabled />
 </template>
 
 <script setup>

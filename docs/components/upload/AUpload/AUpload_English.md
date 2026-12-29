@@ -14,7 +14,7 @@ import { Upload } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload @upload="onUpload">
       <span>Click or drop a file</span>
       <template #dragging>Drop it here</template>
@@ -38,7 +38,7 @@ Set `status` to show the corresponding slot (`uploading`, `success`, `error`).
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload :status="status" @upload="handle">
       <span>{{ fileName || 'Pick a file' }}</span>
       <template #uploading>Uploading {{ fileName }}…</template>
@@ -71,7 +71,7 @@ Lock the upload area with `disabled`.
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload disabled>
       <span>Upload disabled</span>
     </AUpload>
@@ -84,6 +84,7 @@ Lock the upload area with `disabled`.
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `status` | 'default' \| 'uploading' \| 'error' \| 'success' | '' | Current status (empty = default). |
+| `accept` | String | — | File picker filter, for example `image/*`. Check dropped files in your handler. |
 | `clickable` | Boolean | true | Allow click-to-pick. |
 | `disabled` | Boolean | false | Disable all interactions. |
 

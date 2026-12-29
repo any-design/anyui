@@ -2,6 +2,8 @@
 
 `APagination` 用于分页数据导航。通过 `v-model:pagination` 绑定 `{ current, pageSize, total }` 对象，监听 `change` 事件拉取下一页。`siblingCount` 与 `boundaryCount` 控制当前页两侧及首尾显示的页码数量。
 
+按 Tab 可聚焦页码或翻页按钮，按 Enter 或空格可激活。省略号表示中间未显示的页码。首页的上一页按钮和末页的下一页按钮会禁用。
+
 ## 引入
 
 ```ts

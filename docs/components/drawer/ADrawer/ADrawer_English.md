@@ -99,6 +99,10 @@ const open = ref(false);
 </script>
 ```
 
+## Keyboard and focus
+
+Opening the panel moves focus inside. With the mask visible, Tab and Shift+Tab cycle within the topmost panel. Escape acts on the topmost layer. Closing a modal returns focus to its trigger.
+
 ## Props
 
 | Prop | Type | Default | Description |

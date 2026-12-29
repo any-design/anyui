@@ -14,7 +14,7 @@ import { Progress } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <AProgress :value="40" />
+  <AProgress :value="40" aria-label="下载" />
 </template>
 ```
 
@@ -26,7 +26,7 @@ import { Progress } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <AProgress :value="70" status="success" show-label :format="formatProgress" />
+  <AProgress :value="70" aria-label="上传" status="success" show-label :format="formatProgress" />
 </template>
 
 <script setup>
@@ -40,8 +40,8 @@ const formatProgress = (value) => `${value} / 100`;
 
 ```vue
 <template>
-  <AProgress :value="55" striped active />
-  <AProgress indeterminate />
+  <AProgress :value="55" aria-label="处理进度" striped active />
+  <AProgress indeterminate aria-label="加载进度" />
 </template>
 ```
 

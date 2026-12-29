@@ -97,3 +97,5 @@ const onChange = (val) => console.log('range:', val);
 ## Notes
 
 The package also registers `ARadioButton` (exported as `RadioButton`) for use as individual button radios.
+
+Tab enters the group once. Use the arrow keys to change the selection and Home or End to reach the first or last option. When space is tight, the row scrolls horizontally to keep the selected option in view.

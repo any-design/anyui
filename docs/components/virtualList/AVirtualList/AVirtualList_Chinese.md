@@ -72,7 +72,9 @@ const items = Array.from({ length: 5000 }, (_, i) => ({
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| `scrollToItem / scrollToBottom / scrollTo` | (index \| top) => void | 命令式滚动。 |
+| `scrollToItem` | (idOrPredicate) => void | 滚动到指定字符串 `id` 或满足谓词的首行，例如 `scrollToItem(row => row.__listIndex === 42)`。 |
+| `scrollToBottom` | () => void | 滚动到底部。 |
+| `scrollTo` | (top: number) => void | 按像素设置纵向滚动位置。 |
 | `refresh / refreshDisplay` | () => void | 重新计算布局。 |
 | `getContainer` | () => HTMLElement | DOM 访问器。 |
 

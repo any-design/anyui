@@ -14,7 +14,7 @@ import { Masonry } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <div class="masonry-preview">
+  <div class="masonry-preview" role="region" tabindex="0" aria-label="瀑布流示例">
     <AMasonry
       :items="items"
       :col-width="180"
@@ -58,7 +58,7 @@ const items = Array.from({ length: 80 }, (_, i) => ({
   justify-content: space-between;
   padding: 14px;
   border-radius: var(--a-radius, 14px);
-  background: linear-gradient(140deg, var(--primary), var(--secondary));
+  background: linear-gradient(140deg, var(--a-primary-fill), var(--a-secondary-fill));
   color: var(--text-btn, #fff);
   box-shadow: var(--a-shadow-sm, 0 4px 12px var(--shadow-6));
 }

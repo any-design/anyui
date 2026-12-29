@@ -2,6 +2,8 @@
 
 `ATable` renders tabular data from a `columns` definition and a `data` array. Each column can declare its own width and alignment, and any column can be custom-rendered through a scoped slot named `cell-<key>`.
 
+When you handle `row-click`, users can focus each row with Tab and activate it with Enter or Space. For a table wider than its container, focus the scroll area and use Left or Right to reveal the other columns.
+
 ## Import
 
 ```ts
@@ -61,7 +63,7 @@ Use a scoped slot named after the column key to render rich cell content. The sl
 <template>
   <ATable :columns="columns" :data="rows">
     <template #cell-status="{ value }">
-      <ATag :color="value === 'active' ? '#16a34a' : '#dc2626'" round>{{ value }}</ATag>
+      <ATag :color="value === 'active' ? 'var(--a-success-text)' : 'var(--a-danger-text)'" round>{{ value }}</ATag>
     </template>
   </ATable>
 </template>

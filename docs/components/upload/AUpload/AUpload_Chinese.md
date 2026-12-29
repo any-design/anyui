@@ -14,7 +14,7 @@ import { Upload } from '@any-design/anyui/vue';
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload @upload="onUpload">
       <span>点击或拖入文件</span>
       <template #dragging>放到这里</template>
@@ -38,7 +38,7 @@ const onUpload = (file) => {
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload :status="status" @upload="handle">
       <span>{{ fileName || '选择文件' }}</span>
       <template #uploading>正在上传 {{ fileName }}…</template>
@@ -71,7 +71,7 @@ const handle = async (file) => {
 
 ```vue
 <template>
-  <div style="width: 260px; height: 150px">
+  <div style="width: min(260px, 100%); height: 150px">
     <AUpload disabled>
       <span>上传已禁用</span>
     </AUpload>
@@ -84,6 +84,7 @@ const handle = async (file) => {
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `status` | 'default' \| 'uploading' \| 'error' \| 'success' | '' | 当前状态（空字符串 = 默认）。 |
+| `accept` | String | — | 文件选择器接受的类型，例如 `image/*`。拖放的文件需要在业务代码中检查。 |
 | `clickable` | Boolean | true | 允许点击选择。 |
 | `disabled` | Boolean | false | 禁用所有交互。 |
 

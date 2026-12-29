@@ -2,6 +2,8 @@
 
 `ATable` 根据 `columns` 列定义和 `data` 数据数组渲染表格。每列可单独设置宽度与对齐方式，任意列都可通过名为 `cell-<key>` 的作用域插槽自定义单元格渲染。
 
+绑定 `row-click` 后，可以用 Tab 聚焦数据行，按 Enter 或空格触发行操作。表格比容器宽时，可以聚焦滚动区域，用左右方向键查看其余列。
+
 ## 引入
 
 ```ts
@@ -61,7 +63,7 @@ const rows = [
 <template>
   <ATable :columns="columns" :data="rows">
     <template #cell-status="{ value }">
-      <ATag :color="value === 'active' ? '#16a34a' : '#dc2626'" round>{{ value }}</ATag>
+      <ATag :color="value === 'active' ? 'var(--a-success-text)' : 'var(--a-danger-text)'" round>{{ value }}</ATag>
     </template>
   </ATable>
 </template>

@@ -72,7 +72,9 @@ const items = Array.from({ length: 5000 }, (_, i) => ({
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `scrollToItem / scrollToBottom / scrollTo` | (index \| top) => void | Programmatic scroll. |
+| `scrollToItem` | (idOrPredicate) => void | Scroll to a string `id` or the first matching row, e.g. `scrollToItem(row => row.__listIndex === 42)`. |
+| `scrollToBottom` | () => void | Scroll to the end. |
+| `scrollTo` | (top: number) => void | Set the vertical scroll offset in pixels. |
 | `refresh / refreshDisplay` | () => void | Recompute the layout. |
 | `getContainer` | () => HTMLElement | DOM accessor. |
 

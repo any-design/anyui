@@ -83,6 +83,25 @@ const run = async () => {
 </script>
 ```
 
+### 命令式全屏遮罩
+
+从相应的框架入口导入 `loadingMask`。再次调用 `show` 会更新当前遮罩。使用 `finally` 能在请求失败时同样关闭遮罩。
+
+```ts
+import { loadingMask } from '@any-design/anyui/vue';
+// React    @any-design/anyui/react
+// Svelte   @any-design/anyui/svelte
+
+async function loadRecords() {
+  loadingMask.show({ text: 'Loading…', zIndex: 2000 });
+  try {
+    return await fetch('/api/records');
+  } finally {
+    loadingMask.hide();
+  }
+}
+```
+
 ## 属性
 
 | 属性 | 类型 | 默认值 | 说明 |

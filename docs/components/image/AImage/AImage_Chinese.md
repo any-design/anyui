@@ -79,12 +79,13 @@ import { Image } from '@any-design/anyui/vue';
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `src` | String | undefined | 图片地址。 |
+| `alt` | String | '' | 图片的无障碍名称。装饰图可留空。 |
 | `width` | String \| Number | '100%' | 宽度。 |
 | `height` | String \| Number | '100%' | 高度。 |
 | `size` | String | 'cover' | background-size 值。 |
 | `position` | String | 'center' | background-position 值。 |
 | `repeat` | String | 'no-repeat' | background-repeat 值。 |
-| `threshold` | Number | — | IntersectionObserver 阈值（使用库默认值）。 |
+| `threshold` | Number | 0.2 | IntersectionObserver 阈值（使用库默认值）。 |
 
 ## 插槽
 

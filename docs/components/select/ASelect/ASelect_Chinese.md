@@ -94,12 +94,16 @@ const items = [
 </script>
 ```
 
+## 键盘操作
+
+按 ↑ 或 ↓ 打开列表并移动高亮，Home 和 End 跳到首项或末项。按 Enter 或空格确认，按 Esc 取消本次选择。焦点保留在选择器上，Tab 关闭列表并移到下一个控件。多选时，Backspace 可以移除最后一个显示的标签。禁用的选择器不会打开，也不能移除标签。
+
 ## 属性
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `modelValue` | String \| Number \| Array \| null | '' | 绑定值（多选时为数组）。 |
-| `items` | Array<{ text, value }> | undefined | 选项列表。 |
+| `items` | Array<{ text, value }> | [] | 选项列表。 |
 | `placeholder` | String | '' | 占位文本。 |
 | `width` | String \| Number | '100%' | 选择器宽度。 |
 | `size` | 'default' \| 'small' \| 'large' | 'default' | 尺寸。 |

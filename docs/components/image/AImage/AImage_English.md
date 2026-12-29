@@ -79,12 +79,13 @@ The `error` slot renders when the image fails to load.
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `src` | String | undefined | Image URL. |
+| `alt` | String | '' | Accessible name for the image. Leave empty for decorative images. |
 | `width` | String \| Number | '100%' | Width. |
 | `height` | String \| Number | '100%' | Height. |
 | `size` | String | 'cover' | background-size value. |
 | `position` | String | 'center' | background-position value. |
 | `repeat` | String | 'no-repeat' | background-repeat value. |
-| `threshold` | Number | — | IntersectionObserver threshold (library default). |
+| `threshold` | Number | 0.2 | IntersectionObserver threshold (library default). |
 
 ## Slots
 

@@ -47,7 +47,7 @@ import { Tag } from '@any-design/anyui/vue';
 ```vue
 <template>
   <div class="demo-row">
-    <ATag color="#fff" bgColor="#16a34a">success</ATag>
+    <ATag color="#fff" bgColor="#15803d">success</ATag>
     <ATag color="#fff" bgColor="#dc2626">error</ATag>
     <ATag color="#1e293b" bgColor="#fde68a">warning</ATag>
   </div>
@@ -61,7 +61,7 @@ import { Tag } from '@any-design/anyui/vue';
 | `round` | Boolean | false | 胶囊形。 |
 | `size` | 'default' \| 'small' \| 'large' | 'default' | 尺寸。 |
 | `color` | String | '' | 文字颜色。 |
-| `bgColor` | String | '' | 背景颜色。 |
+| `bgColor` | String | '' | 背景颜色。省略时若设置了 `color`，会使用该颜色的浅色背景。 |
 
 ## 插槽
 
