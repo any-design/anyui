@@ -1,6 +1,8 @@
 import { loadIcons } from '@iconify/vue';
 import type { App } from 'vue';
 
+import type { SFCWithInstall } from '@/utils/types';
+import AToast from './AToast.vue';
 import { ToastIcon } from './constants';
 import { popupToast } from './helper';
 import type { ToastOptions, ToastType } from './types';
@@ -36,16 +38,11 @@ export { toast };
 
 export * from './types';
 
-export default {
-  install(app: App) {
-    app.config.globalProperties.$toast = toast;
-    // preload icons
-    loadIcons(
-      Object.keys(ToastIcon)
-        .map((key) => {
-          return ToastIcon[key as keyof typeof ToastIcon];
-        })
-        .filter((icon) => !!icon),
-    );
-  },
+AToast.install = (app: App) => {
+  app.component('AToast', AToast);
+  app.config.globalProperties.$toast = toast;
+  if (typeof window === 'undefined') return;
+  loadIcons(Object.values(ToastIcon).filter(Boolean));
 };
+
+export default AToast as SFCWithInstall<typeof AToast>;

@@ -1,5 +1,6 @@
 // component types
 export * from './packages/avatar/types';
+export * from './packages/breadcrumb/types';
 export * from './packages/button/types';
 export * from './packages/chat/types';
 export * from './packages/checkboxGroup/types';

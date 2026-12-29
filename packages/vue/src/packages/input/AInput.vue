@@ -1,23 +1,25 @@
 <template>
   <div
     ref="inputWrapperRef"
-    :class="{
+    :class="[$attrs.class, {
       'a-input': true,
+      'a-input--small': size === 'small',
       'a-input--large': size === 'large',
       'a-input--round': round,
       'a-input--borderless': borderless,
-      'a-input--has-prefix': hasPrefix,
-      'a-input--has-postfix': hasPostfix,
-      'a-input--has-post-button': hasPostButton,
+      'a-input--has-prefix': !!$slots.prefix,
+      'a-input--has-postfix': !!$slots.postfix,
+      'a-input--has-post-button': !!$slots['post-button'],
       'a-input--disabled': disabled,
       'a-input--readonly': readonly,
-    }"
-    :style="wrapperStyle"
+    }]"
+    :style="[wrapperStyle, $attrs.style as StyleValue]"
   >
-    <div v-if="hasPrefix" class="a-input__prefix" :style="prefixStyle">
+    <div v-if="$slots.prefix" ref="prefixSlot" class="a-input__prefix" :style="prefixStyle">
       <slot name="prefix"></slot>
     </div>
     <input
+      v-bind="fieldAttrs()"
       :value="storedValue"
       class="a-input__inner"
       :placeholder="placeholder"
@@ -35,36 +37,35 @@
       @keydown.enter="handleEnterDown"
       @blur="handleBlur"
     />
-    <div v-if="hasPostButton" class="a-input__post-button"><slot name="post-button"></slot></div>
-    <div v-else-if="hasPostfix" class="a-input__postfix" :style="postfixStyle">
+    <div v-if="$slots['post-button']" ref="postButtonSlot" class="a-input__post-button"><slot name="post-button"></slot></div>
+    <div v-else-if="$slots.postfix" ref="postfixSlot" class="a-input__postfix" :style="postfixStyle">
       <slot name="postfix"></slot>
     </div>
   </div>
 </template>
 
 <script lang="ts">
+import { observeInputSlots } from '../../../../svelte/src/internal/inputSlots.js';
+import { useFieldAttrs } from '../formItem/useFieldEvents';
 import type { Handler } from 'mitt';
-import type {
-  Ref} from 'vue';
+import type { StyleValue } from 'vue';
 import {
   defineComponent,
   getCurrentInstance,
   onMounted,
   onUnmounted,
   ref,
-  useSlots,
   watch,
-  computed
+  computed,
 } from 'vue';
 
 import { formatStyleSize, getCertainParent } from '../../utils';
 import type { FormItemEventEmitter } from '../formItem/bus';
 
-// extra padding to slot elements
-const SLOT_EXTRA_PADDING = 12;
 const normalizeInputValue = (value: string | number | null | undefined) => `${value ?? ''}`;
 
 export default defineComponent({
+  inheritAttrs: false,
   name: 'AInput',
   props: {
     width: {
@@ -178,7 +179,8 @@ export default defineComponent({
       emit('change', storedValue.value);
       formItemEventEmitter?.emit('change');
     };
-    const handleEnterDown = () => {
+    const handleEnterDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       emit('submit', storedValue.value);
     };
     const handleClear: Handler = () => {
@@ -193,133 +195,45 @@ export default defineComponent({
       },
     );
 
-    // styles
-    const hasPrefix = computed(() => !!useSlots()['prefix']);
-    const hasPostfix = computed(() => !!useSlots()['postfix']);
-    const hasPostButton = computed(() => !!useSlots()['post-button']);
-
-    const prefixSlotWidth = ref(0);
-    const postfixSlotWidth = ref(0);
-    const postButtonWidth = ref(0);
-
-    let prefixSlotObserver: ResizeObserver | undefined;
-    let postfixSlotObserver: ResizeObserver | undefined;
-    let postButtonObserver: ResizeObserver | undefined;
+    const prefixSlot = ref<HTMLElement>();
+    const postfixSlot = ref<HTMLElement>();
+    const postButtonSlot = ref<HTMLElement>();
+    watch(
+      [prefixSlot, postfixSlot, postButtonSlot, () => props.measureSlots, () => props.size],
+      (_, __, cleanup) => {
+        const stop = observeInputSlots(inputWrapperRef.value, props.measureSlots, props.size);
+        if (stop) cleanup(stop);
+      },
+      { flush: 'post' },
+    );
 
     const wrapperStyle = computed(() => ({
       width: formatStyleSize(props.width),
     }));
 
     const prefixStyle = computed(() => ({
-      paddingLeft: props.prefixPadding ? formatStyleSize(props.prefixPadding) : undefined,
+      paddingLeft: props.prefixPadding != null ? formatStyleSize(props.prefixPadding) : undefined,
     }));
 
     const postfixStyle = computed(() => ({
-      paddingRight: props.postfixPadding ? formatStyleSize(props.postfixPadding) : undefined,
+      paddingRight: props.postfixPadding != null ? formatStyleSize(props.postfixPadding) : undefined,
     }));
 
-    const extraPaddingOnPostButton = computed(() => {
-      if (props.size === 'large') {
-        return 12;
-      }
-      return 8;
-    });
+    const extraInnerStyle = computed(() => ({
+      paddingLeft: props.leftPadding == null ? undefined : formatStyleSize(props.leftPadding),
+      paddingRight: props.rightPadding == null ? undefined : formatStyleSize(props.rightPadding),
+    }));
 
-    const extraInnerStyle = computed(() => {
-      let leftPadding: number | undefined;
-      let rightPadding: number | undefined;
-
-      if (props.leftPadding) {
-        leftPadding = props.leftPadding;
-      } else if (hasPrefix.value && prefixSlotWidth.value) {
-        leftPadding = prefixSlotWidth.value + SLOT_EXTRA_PADDING;
-      }
-
-      if (props.rightPadding) {
-        rightPadding = props.rightPadding;
-      } else if (hasPostButton.value && postButtonWidth.value) {
-        rightPadding = postButtonWidth.value + extraPaddingOnPostButton.value;
-      } else if (hasPostfix.value && postfixSlotWidth.value) {
-        rightPadding = postfixSlotWidth.value + SLOT_EXTRA_PADDING;
-      }
-
-      return {
-        paddingLeft: leftPadding ? formatStyleSize(leftPadding) : undefined,
-        paddingRight: rightPadding ? formatStyleSize(rightPadding) : undefined,
-      };
-    });
-
-    const createSizeObserver = (targetRef: Ref<number>, targetSelector: string) => {
-      const postButton = inputWrapperRef.value?.querySelector(targetSelector);
-      if (!postButton) {
-        console.error('Cannot get the element of post button.');
-        return;
-      }
-      targetRef.value = postButton?.clientWidth || 0;
-      const observer = new ResizeObserver((entries) => {
-        const button = entries?.[0];
-        if (!postButton || !button) {
-          return;
-        }
-        targetRef.value = postButton?.clientWidth;
-      });
-      observer.observe(postButton);
-      return observer;
-    };
-
-    watch(hasPrefix, (newVal) => {
-      if (!newVal) {
-        prefixSlotObserver?.disconnect();
-        prefixSlotObserver = undefined;
-      } else if (!prefixSlotObserver && props.measureSlots) {
-        prefixSlotObserver = createSizeObserver(prefixSlotWidth, '.a-input__prefix');
-      }
-    });
-
-    watch(hasPostfix, (newVal) => {
-      if (!newVal) {
-        postfixSlotObserver?.disconnect();
-        postfixSlotObserver = undefined;
-      } else if (!postfixSlotObserver && props.measureSlots) {
-        postfixSlotObserver = createSizeObserver(postfixSlotWidth, '.a-input__postfix');
-      }
-    });
-
-    watch(hasPostButton, (newVal) => {
-      if (!newVal) {
-        postButtonObserver?.disconnect();
-        postButtonObserver = undefined;
-      } else if (!postButtonObserver) {
-        postButtonObserver = createSizeObserver(postButtonWidth, '.a-input__post-button');
-      }
-    });
-
-    onMounted(() => {
-      formItemEventEmitter?.on('clear', handleClear);
-      if (hasPostButton.value) {
-        postButtonObserver = createSizeObserver(postButtonWidth, '.a-input__post-button');
-      }
-      if (props.measureSlots) {
-        if (hasPrefix.value) {
-          prefixSlotObserver = createSizeObserver(prefixSlotWidth, '.a-input__prefix');
-        }
-        if (hasPostfix.value) {
-          postfixSlotObserver = createSizeObserver(postfixSlotWidth, '.a-input__postfix');
-        }
-      }
-    });
-
-    onUnmounted(() => {
-      formItemEventEmitter?.off('clear', handleClear);
-      postButtonObserver?.disconnect();
-    });
+    onMounted(() => formItemEventEmitter?.on('clear', handleClear));
+    onUnmounted(() => formItemEventEmitter?.off('clear', handleClear));
 
     return {
+      fieldAttrs: useFieldAttrs(),
       inputWrapperRef,
       storedValue,
-      hasPrefix,
-      hasPostfix,
-      hasPostButton,
+      prefixSlot,
+      postfixSlot,
+      postButtonSlot,
       wrapperStyle,
       extraInnerStyle,
       prefixStyle,
@@ -335,19 +249,26 @@ export default defineComponent({
 
 <style lang="scss">
 .a-input {
-  height: var(--comp-height--default);
+  height: var(--a-control-height, var(--comp-height--default, 40px));
+  min-width: 0;
+  max-width: 100%;
   position: relative;
   box-sizing: border-box;
 
   &__inner {
     width: 100%;
-    line-height: 32px;
+    // fill the wrapper exactly so bordered and borderless inputs share the
+    // control height instead of overflowing it by the border width
+    height: 100%;
+    line-height: normal;
     padding: 4px 14px;
     border: 1px solid var(--border);
-    border-radius: var(--a-radius-sm, 10px);
+    border-radius: var(--a-control-radius, 14px);
     box-sizing: border-box;
     background: var(--a-surface-input, var(--bg-semi-light));
-    font-size: 14px;
+    background-image: var(--a-control-sheen, none);
+    font-size: var(--a-font-size, 14px);
+    font-weight: 500;
     letter-spacing: 0.02rem;
     color: var(--text);
     caret-color: var(--primary);
@@ -373,7 +294,8 @@ export default defineComponent({
   }
 
   &__inner::placeholder {
-    color: var(--placeholder);
+    color: var(--text-placeholder);
+    opacity: 1;
   }
 }
 
@@ -393,7 +315,9 @@ export default defineComponent({
 @mixin input-inserted {
   position: absolute;
   top: 0;
-  line-height: var(--comp-height--default);
+  line-height: var(--a-control-height, var(--comp-height--default, 40px));
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   height: 100%;
@@ -410,12 +334,12 @@ export default defineComponent({
       width: 14px;
       height: 14px;
       path {
-        stroke: var(--placeholder);
+        stroke: var(--text-placeholder);
       }
     }
   }
   .a-input__inner {
-    padding-left: 36px;
+    padding-left: var(--a-input-prefix-space, 36px);
   }
 }
 .a-input.a-input--has-postfix {
@@ -429,33 +353,45 @@ export default defineComponent({
       width: 14px;
       height: 14px;
       path {
-        stroke: var(--placeholder);
+        stroke: var(--text-placeholder);
       }
     }
   }
 
   .a-input__inner {
-    padding-right: 36px;
+    padding-right: var(--a-input-trailing-space, 36px);
+  }
+}
+.a-input--small {
+  height: var(--a-control-height-sm, 32px);
+  .a-input__inner {
+    font-size: var(--a-font-size-xs, 12px);
+    border-radius: var(--a-control-radius-sm, 10px);
+    padding-inline: 10px;
   }
 }
 .a-input--large {
-  height: var(--comp-height--large);
+  height: var(--a-control-height-lg, var(--comp-height--large, 48px));
 
   .a-input__inner {
-    line-height: 40px;
-    font-size: 16px;
+    font-size: var(--a-font-size-lg, 16px);
     padding: 4px 18px;
-    border-radius: 8px;
-    box-shadow: 2px 3px 14px var(--shadow-6);
+    border-radius: var(--a-control-radius-lg, 18px);
+    box-shadow:
+      var(--a-surface-highlight, 0 0 #0000),
+      var(--a-shadow-sm, 2px 3px 14px var(--shadow-6));
   }
 
   .a-input__inner:focus {
-    box-shadow: 2px 3px 14px var(--primary-20);
+    box-shadow:
+      var(--a-surface-highlight, 0 0 #0000),
+      var(--a-focus-ring, 0 0 0 3px var(--primary-12)),
+      2px 3px 14px var(--primary-12);
   }
 }
 .a-input.a-input--round.a-input--large {
   .a-input__inner {
-    border-radius: 24px;
+    border-radius: var(--a-radius-full, 999px);
     padding: 4px 22px;
   }
 }
@@ -469,7 +405,7 @@ export default defineComponent({
     }
   }
   .a-input__inner {
-    padding-left: 36px;
+    padding-left: var(--a-input-prefix-space, 36px);
   }
 }
 
@@ -482,7 +418,7 @@ export default defineComponent({
     }
   }
   .a-input__inner {
-    padding-right: 36px;
+    padding-right: var(--a-input-trailing-space, 36px);
   }
 }
 
@@ -491,7 +427,7 @@ export default defineComponent({
     padding-left: 12px;
   }
   .a-input__inner {
-    padding-left: 40px;
+    padding-left: var(--a-input-prefix-space, 40px);
   }
 }
 
@@ -500,14 +436,17 @@ export default defineComponent({
     padding-right: 12px;
   }
   .a-input__inner {
-    padding-right: 40px;
+    padding-right: var(--a-input-trailing-space, 40px);
   }
 }
 
 .a-input.a-input--disabled {
   .a-input__inner {
     color: var(--text-disabled);
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
     background: var(--bg-disabled);
+    box-shadow: none;
     cursor: not-allowed;
   }
 }
@@ -520,11 +459,16 @@ export default defineComponent({
 
 .a-input.a-input--readonly.a-input--borderless {
   .a-input__inner {
-    box-shadow: 3px 2px 8px var(--shadow-8);
+    box-shadow:
+      var(--a-surface-highlight, 0 0 #0000),
+      var(--a-shadow-xs, 3px 2px 8px var(--shadow-8));
   }
 }
 
 .a-input.a-input--has-post-button {
+  > .a-input__inner {
+    padding-right: var(--a-input-trailing-space, 40px);
+  }
   .a-input__post-button {
     position: absolute;
     right: 4px;

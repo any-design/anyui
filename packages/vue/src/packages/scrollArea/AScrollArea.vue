@@ -8,7 +8,7 @@
   >
     <div
       ref="viewportRef"
-      class="a-scroll-area__viewport"
+      class="a-scroll-area__viewport" role="group" tabindex="0" @keydown="handleKeydown" :aria-label="String($attrs['aria-label'] || 'Scrollable content')"
       :class="scrollFadeClass"
       :style="[viewportStyle, scrollFadeStyle]"
       @scroll="handleScroll"
@@ -57,6 +57,7 @@
 </template>
 
 <script lang="ts">
+import { scrollOnKey } from '../../../../svelte/src/internal/a11y.js';
 import type { PropType } from 'vue';
 import { computed, defineComponent, onMounted, onUnmounted, reactive, ref } from 'vue';
 
@@ -347,6 +348,7 @@ export default defineComponent({
       scrollFadeClass,
       scrollFadeStyle,
       handleScroll,
+      handleKeydown: (event: KeyboardEvent) => scrollOnKey(event, event.currentTarget),
       handleBarLeave,
       handleThumbPointerDown,
       handleTrackPointerDown,
@@ -359,6 +361,7 @@ export default defineComponent({
 .a-scroll-area {
   position: relative;
   box-sizing: border-box;
+  max-width: 100%;
 
   &__viewport {
     height: 100%;
@@ -440,5 +443,10 @@ export default defineComponent({
     width: max-content;
     min-width: 100%;
   }
+}
+
+.a-scroll-area__viewport:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 </style>

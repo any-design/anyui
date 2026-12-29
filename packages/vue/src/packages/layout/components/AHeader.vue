@@ -33,6 +33,7 @@ export default defineComponent({
   line-height: var(--a-header-height, 64px);
   box-sizing: border-box;
   background: var(--a-surface, transparent);
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
 }

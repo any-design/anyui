@@ -10,19 +10,17 @@
 </template>
 
 <script lang="ts">
-import type { Rules } from 'async-validator';
-import ValidateSchema from 'async-validator';
-import type { Rule, ValidateError } from 'async-validator/dist-types/interface';
 import {
   defineComponent,
   computed,
   provide,
+  nextTick,
   onBeforeMount,
   onBeforeUnmount,
-  unref,
 } from 'vue';
-import type {
-  PropType} from 'vue';
+import type { PropType } from 'vue';
+
+import { createValidation, normalizeRules } from '../../../../svelte/src/internal/validation.js';
 
 import { formatStyleSize } from '../../utils';
 
@@ -52,119 +50,17 @@ export default defineComponent({
     },
   },
   setup(props, { expose }) {
-    const formData = computed(() => props.modelValue);
-
-    // for form items
-    provide(
-      'formRules',
-      computed(() => {
-        if (!props.rules) {
-          return {};
-        }
-        const res: Record<string, FormRuleItem[]> = {};
-        Object.keys(props.rules).forEach((key) => {
-          res[key] = props.rules![key].map((item) => {
-            if (item.triggerType) {
-              return item;
-            }
-            // use 'change' as triggerType by default
-            return {
-              ...item,
-              triggerType: 'change',
-            };
-          });
-        });
-        return res;
-      }),
-    );
-
-    // exposed data
+    const rules = computed(() => normalizeRules(props.rules));
+    provide('formRules', rules);
     const emitter = formEventEmitterFactory();
-
-    // styles
     const formattedLabelWidth = computed(() => formatStyleSize(props.labelWidth));
-
-    const handleValidatePassed = (field?: string) => {
-      if (!props.rules) {
-        return;
+    const validation = createValidation((updates) => {
+      for (const [field, state] of Object.entries(updates)) {
+        emitter.emit('setValid', { field, ...state });
       }
-
-      // set specific field when specified
-      if (field) {
-        emitter.emit('setValid', {
-          field,
-          message: '',
-          isValid: true,
-        });
-        return;
-      }
-
-      // set all
-      Object.keys(props.rules).forEach((key: string) => {
-        emitter.emit('setValid', {
-          field: key,
-          message: '',
-          isValid: true,
-        });
-      });
-    };
-
-    const handleValidateErrors = (errors: unknown) => {
-      const validateErrs = errors as ValidateError[];
-      validateErrs.forEach((error) => {
-        emitter.emit('setValid', {
-          field: error.field,
-          message: error.message,
-          isValid: false,
-        });
-      });
-    };
-
-    const validate = async () => {
-      if (!props.rules || !Object.keys(props.rules).length) {
-        console.warn('[AnyUI][Form] Form has no rules.');
-        return true;
-      }
-      const values = unref(formData);
-      if (!values) {
-        throw new Error('Invalid form values.');
-      }
-      const validator = new ValidateSchema(props.rules as Rules);
-      try {
-        await validator.validate(values);
-        handleValidatePassed();
-        return true;
-      } catch ({ errors }: any) {
-        handleValidateErrors(errors);
-        return false;
-      }
-    };
-    const validateField = async (field: string) => {
-      if (!props.rules || !Object.keys(props.rules).length) {
-        console.warn('[AnyUI][Form] Form has no rules.');
-        return true;
-      }
-      const values = unref(formData);
-      if (!values) {
-        throw new Error('Invalid form values.');
-      }
-      const rule = props.rules[field] as Rule | undefined;
-      if (!rule) {
-        console.warn(`[AnyUI][Form] Form has no rule for validating field ${field}.`);
-        return true;
-      }
-      const validator = new ValidateSchema({
-        [field]: rule,
-      });
-      try {
-        await validator.validate(values);
-        handleValidatePassed(field);
-        return true;
-      } catch ({ errors }: any) {
-        handleValidateErrors(errors);
-        return false;
-      }
-    };
+    });
+    const validate = () => validation.validate(props.modelValue, rules.value);
+    const validateField = (field: string) => validation.validate(props.modelValue, rules.value, field);
 
     const clearField = async (field: string) => {
       emitter.emit('clear', {
@@ -180,15 +76,21 @@ export default defineComponent({
       clearValidation();
     };
     const clearValidation = async (field?: string) => {
-      handleValidatePassed(field);
+      validation.clear(rules.value, field);
+    };
+
+    // A child can emit its model update and validation event in the same tick.
+    const revalidateField = async (field: string) => {
+      await nextTick();
+      await validateField(field);
     };
 
     onBeforeMount(() => {
-      emitter.on('revalidateField', validateField);
+      emitter.on('revalidateField', revalidateField);
     });
 
     onBeforeUnmount(() => {
-      emitter.off('revalidateField', validateField);
+      emitter.off('revalidateField', revalidateField);
     });
 
     // exposed methods and values
@@ -222,23 +124,30 @@ export default defineComponent({
   position: relative;
 }
 
+// inline items share a row and wrap onto new rows when there is no room,
+// instead of squeezing fields below a usable width
 .a-form--inline {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
 
   .a-form-item {
-    margin-bottom: 0;
-    margin-right: 12px;
-    flex: 1;
-    &-inner {
-      &__label {
-        margin-right: 12px;
-      }
-    }
+    margin: 0;
+    flex: 1 1 200px;
+    min-width: 0;
   }
 
-  .a-form-item:last-child {
-    margin-right: 0;
+  .a-form-item-inner__label,
+  .a-form-item-invalid__placeholder {
+    // labels size to their text in a row of fields (overrides `labelWidth`)
+    width: auto !important;
+    white-space: nowrap;
+  }
+
+  .a-form-item-invalid__placeholder {
+    display: none;
   }
 }
 </style>

@@ -2,6 +2,7 @@
   <APopup
     v-model="visible"
     :width="width"
+    :aria-labelledby="titleId"
     :mask-closable="maskClosable"
     :append-to-body="appendToBody"
     :z-index="zIndex"
@@ -10,7 +11,7 @@
   >
     <div class="a-dialog">
       <div class="a-dialog__header">
-        <div class="a-dialog__header-main">
+        <div :id="titleId" class="a-dialog__header-main">
           <slot name="header">
             <span class="a-dialog__title">{{ title }}</span>
           </slot>
@@ -40,7 +41,7 @@
 
 <script lang="ts">
 import { Icon } from '@iconify/vue';
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, useId } from 'vue';
 
 import AButton from '../button/AButton.vue';
 import APopup from '../popup/APopup.vue';
@@ -116,6 +117,7 @@ export default defineComponent({
     };
 
     return {
+      titleId: 'a-dialog-title-' + useId(),
       CLOSE_ICON,
       visible,
       close,
@@ -148,7 +150,7 @@ export default defineComponent({
 
   &__title {
     display: block;
-    font-size: 17px;
+    font-size: var(--a-font-size-lg, 16px);
     font-weight: 700;
     line-height: 30px;
     letter-spacing: 0.02rem;
@@ -193,7 +195,7 @@ export default defineComponent({
 
   &__body {
     padding: 16px 24px;
-    font-size: 14.5px;
+    font-size: var(--a-font-size, 14px);
     line-height: 1.6;
     color: var(--text-80, var(--text));
   }

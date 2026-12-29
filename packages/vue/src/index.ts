@@ -2,6 +2,11 @@ import type { App } from 'vue';
 
 import Alert from './packages/alert';
 import Avatar from './packages/avatar';
+import Badge from './packages/badge';
+import Breadcrumb from './packages/breadcrumb';
+import InputNumber from './packages/inputNumber';
+import Autocomplete from './packages/autocomplete';
+import Skeleton from './packages/skeleton';
 import Button from './packages/button';
 import Card from './packages/card';
 import Chat from './packages/chat';
@@ -24,7 +29,7 @@ import Input from './packages/input';
 import Item from './packages/item';
 import Kbd from './packages/kbd';
 import Layout, { Header, Content, Footer, Side } from './packages/layout';
-import ListMenu from './packages/listMenu';
+import ListMenu, { ListMenuItem } from './packages/listMenu';
 import ListView, { ListViewItem } from './packages/listView';
 import Loading from './packages/loading';
 import LoadingMask, { loadingMask } from './packages/loadingMask';
@@ -59,36 +64,68 @@ import VirtualList, { VirtualListItem } from './packages/virtualList';
 import Accordion, { AccordionItem } from './packages/accordion';
 
 const defaultComponentList = [
+  Accordion,
+  Alert,
+  Autocomplete,
+  Avatar,
+  Badge,
+  Breadcrumb,
   Button,
   Card,
+  Chat,
   Checkbox,
   CheckboxGroup,
   ClickableText,
   Collapse,
-  Accordion,
+  ConfirmModal,
+  Dialog,
   Drawer,
+  DropdownMenu,
+  Empty,
   Float,
   Form,
   FormItem,
   GradientText,
-  Input,
+  Grid,
   Image,
-  Message,
+  Input,
+  InputNumber,
+  Item,
+  Kbd,
   Layout,
+  ListMenu,
+  ListView,
   Loading,
+  LoadingMask,
+  Masonry,
+  Message,
+  OtpInput,
+  Pagination,
   Popper,
+  Popup,
   PopupMenu,
+  Progress,
+  ProgressButton,
+  QrCode,
   Radio,
-  RadioGroup,
   RadioButtonGroup,
-  Split,
+  RadioGroup,
+  ScrollArea,
   Select,
-  Step,
+  Skeleton,
+  Slider,
   Spinner,
+  Split,
+  Step,
+  Switch,
+  Table,
   Tabs,
   Tag,
   Textarea,
+  Toast,
+  Tooltip,
   Upload,
+  VirtualList,
 ];
 
 const buildInstaller = (components: any[]) => {
@@ -100,6 +137,16 @@ const buildInstaller = (components: any[]) => {
 };
 
 export {
+  Badge,
+  Badge as ABadge,
+  Breadcrumb,
+  Breadcrumb as ABreadcrumb,
+  InputNumber,
+  InputNumber as AInputNumber,
+  Autocomplete,
+  Autocomplete as AAutocomplete,
+  Skeleton,
+  Skeleton as ASkeleton,
   Alert,
   Alert as AAlert,
   Avatar,
@@ -168,6 +215,8 @@ export {
   LoadingMask as ALoadingMask,
   ListMenu,
   ListMenu as AListMenu,
+  ListMenuItem,
+  ListMenuItem as AListMenuItem,
   ListView,
   ListView as AListView,
   ListViewItem,

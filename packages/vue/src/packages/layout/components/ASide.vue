@@ -58,6 +58,7 @@ export default defineComponent({
   position: relative;
   box-sizing: border-box;
   background: var(--a-surface, transparent);
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
 }

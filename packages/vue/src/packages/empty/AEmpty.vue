@@ -63,7 +63,7 @@ export default defineComponent({
 
   &__text {
     margin-top: 14px;
-    font-size: 14px;
+    font-size: var(--a-font-size-sm, 13px);
     font-weight: 500;
     color: var(--text-secondary);
     letter-spacing: 0.02rem;

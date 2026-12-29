@@ -2,6 +2,7 @@
   <div
     v-if="renderComponent"
     ref="element"
+    :inert="!visible"
     :class="{
       'a-collapse': true,
       [`a-collapse--collapsed-${direction}`]: collapsed,
@@ -13,7 +14,7 @@
 </template>
 
 <script lang="ts">
-import type { CSSProperties, PropType} from 'vue';
+import type { CSSProperties, PropType } from 'vue';
 import { computed } from 'vue';
 import { defineComponent, nextTick, ref, watch } from 'vue';
 
@@ -56,45 +57,37 @@ export default defineComponent({
       return rendered.value;
     });
 
-    let animeTimeout: Timeout;
-    let renderTimeout: Timeout;
-
     watch(
       () => props.visible,
-      async () => {
-        const newCollapsed = !props.visible;
-        if (animeTimeout) {
-          clearTimeout(animeTimeout);
-        }
-        if (renderTimeout) {
-          clearTimeout(renderTimeout);
-        }
-        const targetValue = !props.visible;
-        if (!targetValue) {
-          rendered.value = true;
-        } else {
-          renderTimeout = setTimeout(() => {
-            rendered.value = false;
-          }, TRANSITION_DURATION + props.renderWaitTime);
-        }
+      async (visible, _previous, onCleanup) => {
+        let cancelled = false;
+        let frame = 0;
+        let finish: Timeout;
+        onCleanup(() => {
+          cancelled = true;
+          if (frame) cancelAnimationFrame(frame);
+          clearTimeout(finish);
+        });
+        if (visible) rendered.value = true;
         await nextTick();
-        if (element.value) {
-          if (props.direction === 'vertical') {
-            const maxHeight = element.value[newCollapsed ? 'clientHeight' : 'scrollHeight'];
-            elementStyle.value = {
-              maxHeight: `${maxHeight}px`,
-            };
-          } else {
-            const maxWidth = element.value[newCollapsed ? 'clientWidth' : 'scrollWidth'];
-            elementStyle.value = {
-              maxWidth: `${maxWidth}px`,
-            };
-          }
-        }
-        collapsed.value = targetValue;
-        animeTimeout = setTimeout(() => {
-          elementStyle.value = undefined;
-        }, TRANSITION_DURATION);
+        if (cancelled || !element.value) return;
+        const el = element.value;
+        const vertical = props.direction === 'vertical';
+        const size = vertical ? 'maxHeight' : 'maxWidth';
+        const target = vertical ? el.scrollHeight : el.scrollWidth;
+        const start = vertical ? el.clientHeight : el.clientWidth;
+        elementStyle.value = { [size]: `${start}px` };
+        // Allow the starting size to paint before transitioning to the other end.
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            collapsed.value = !visible;
+            elementStyle.value = visible ? { [size]: `${target}px` } : undefined;
+            finish = setTimeout(() => {
+              elementStyle.value = undefined;
+              if (!visible) rendered.value = false;
+            }, TRANSITION_DURATION + (visible ? 0 : props.renderWaitTime));
+          });
+        });
       },
     );
 
@@ -112,6 +105,7 @@ export default defineComponent({
 <style lang="scss">
 .a-collapse {
   width: max-content;
+  max-width: 100%;
   height: max-content;
   overflow: hidden;
   transition: max-width var(--anim-duration, 200ms) var(--a-ease-soft, ease),

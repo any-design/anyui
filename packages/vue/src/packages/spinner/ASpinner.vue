@@ -59,8 +59,10 @@ export default defineComponent({
     width: 1em;
     height: 1em;
     position: relative;
-    color: var(--primary);
-    animation: 0.9s a-spinner linear 0s infinite;
+    color: var(--a-control-accent, var(--primary));
+    @media (prefers-reduced-motion: no-preference) {
+      animation: 0.9s a-spinner linear 0s infinite;
+    }
     display: block;
   }
 }

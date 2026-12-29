@@ -76,7 +76,7 @@ provide('itemHeight', formattedItemHeight);
 .a-list-view::-webkit-scrollbar-thumb {
   border-radius: var(--a-radius-full, 999px);
   background: var(--scrollbar, var(--border));
-  transition: background-color 100ms ease-out;
+  transition: background-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out);
 }
 
 .a-list-view::-webkit-scrollbar-thumb:hover {

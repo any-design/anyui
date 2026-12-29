@@ -261,14 +261,14 @@ export default defineComponent({
     max-width: 100%;
     padding: 12px;
     box-sizing: border-box;
-    font-size: 12px;
+    font-size: var(--a-font-size-xs, 12px);
     line-height: 1.4;
     text-align: center;
     color: var(--text-secondary);
   }
 
   &--error {
-    color: var(--danger);
+    color: var(--a-danger-text, var(--danger));
   }
 
   &--loading {
@@ -292,7 +292,9 @@ export default defineComponent({
     border-radius: 50%;
     border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
     border-top-color: currentColor;
-    animation: a-qr-code-spin 0.7s linear infinite;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: a-qr-code-spin 0.7s linear infinite;
+    }
   }
 }
 

@@ -1,29 +1,27 @@
 <template>
-  <div class="a-radio-group">
+  <div ref="root" class="a-radio-group" role="radiogroup" v-bind="controlAttrs()" @focusout="notifyBlur" @keydown="handleKeydown">
     <a-radio
-      v-for="item in normalizedItems"
+      v-for="(item, index) in normalizedItems"
       :key="item.value"
       :label="item.label"
       :checked="selected === item.value"
+      :tabindex="index === tabStop ? 0 : -1"
       @change="() => handleItemChange(item)"
     ></a-radio>
   </div>
 </template>
 
 <script lang="ts">
+import { useControlField } from '../formItem/useFieldEvents';
 import type { PropType } from 'vue';
 import {
   computed,
   defineComponent,
-  getCurrentInstance,
-  onMounted,
-  onUnmounted,
   ref,
   watch,
 } from 'vue';
 
-import { getCertainParent } from '../../utils';
-import type { FormItemEventEmitter } from '../formItem/bus';
+import { moveRadioFocus, radioTabStop } from '../../../../svelte/src/internal/a11y.js';
 import ARadio from '../radio';
 
 import type { ARadioGroupItem, ARadioGroupItems } from './types';
@@ -46,12 +44,7 @@ export default defineComponent({
   emits: ['update:modelValue', 'change'],
   setup(props, { emit }) {
     const selected = ref<string | number | undefined>(props.modelValue);
-
-    const formItemParent = getCertainParent('AFormItem', getCurrentInstance());
-    let formItemEventEmitter: FormItemEventEmitter | undefined;
-    if (formItemParent) {
-      formItemEventEmitter = formItemParent.exposed?.emitter as FormItemEventEmitter;
-    }
+    const root = ref<HTMLElement>();
 
     const normalizeLabel = (label: unknown, fallback: string | number) => {
       if (typeof label === 'string' || typeof label === 'number') {
@@ -91,7 +84,7 @@ export default defineComponent({
       // will be emitted when the value is changed or be cleared.
       emit('update:modelValue', item.value);
       emit('change', item.value);
-      formItemEventEmitter?.emit('change');
+      control.notifyChange();
     };
 
     const handleClear = () => {
@@ -99,19 +92,25 @@ export default defineComponent({
       emit('update:modelValue', undefined);
       emit('change', undefined);
     };
+    const control = useControlField(handleClear);
 
-    onMounted(() => {
-      formItemEventEmitter?.on('clear', handleClear);
-    });
-
-    onUnmounted(() => {
-      formItemEventEmitter?.off('clear', handleClear);
-    });
+    // a radio group is a single tab stop; arrows move the selection
+    const tabStop = computed(() =>
+      radioTabStop(
+        normalizedItems.value.map((item) => item.value),
+        selected.value,
+      ),
+    );
+    const handleKeydown = (event: KeyboardEvent) => moveRadioFocus(event, root.value, '.a-radio');
 
     return {
+      ...control,
+      root,
       selected,
+      tabStop,
       normalizedItems,
       handleItemChange,
+      handleKeydown,
     };
   },
 });
@@ -120,6 +119,7 @@ export default defineComponent({
 <style lang="scss">
 .a-radio-group {
   display: flex;
+  flex-wrap: wrap;
   .a-radio {
     margin-right: 16px;
   }

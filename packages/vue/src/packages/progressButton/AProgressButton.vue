@@ -25,7 +25,7 @@
     <span class="a-progress-button__inner">
       <slot></slot>
     </span>
-    <span class="a-progress-button__inner a-progress-button__inner-fill" aria-hidden="true">
+    <span v-if="type === 'solid' && !indeterminate" class="a-progress-button__inner a-progress-button__inner-fill" aria-hidden="true" inert>
       <slot></slot>
     </span>
   </div>
@@ -34,6 +34,7 @@
 <script lang="ts">
 import { computed, defineComponent } from 'vue';
 
+import { activateOnKey } from '../../../../svelte/src/internal/a11y.js';
 import type { AProgressButtonSize, AProgressButtonStatus, AProgressButtonType } from './types';
 
 // A button whose background is a progress bar — useful for "download", "upload"
@@ -116,10 +117,7 @@ export default defineComponent({
       if (props.disabled) {
         return;
       }
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        emit('click', e);
-      }
+      activateOnKey(e, () => emit('click', e));
     };
 
     return {
@@ -136,15 +134,16 @@ export default defineComponent({
 <style lang="scss">
 .a-progress-button {
   --a-progress-button-color: var(--primary);
+  --a-progress-button-text: var(--a-primary-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-primary-fill, var(--a-progress-button-color));
   --a-progress-button-progress: 0%;
-  --a-progress-button-fill: color-mix(in srgb, var(--a-progress-button-color) 18%, transparent);
+  --a-progress-button-fill: color-mix(in srgb, var(--a-progress-button-color) 14%, transparent);
   --a-progress-button-fill-strong: color-mix(
     in srgb,
-    var(--a-progress-button-color) 30%,
+    var(--a-progress-button-color) 24%,
     transparent
   );
-  --a-progress-button-solid-fill: var(--a-progress-button-color);
-  --a-progress-button-solid-shade: var(--shadow, #001220);
+  --a-progress-button-solid-shade: 0%;
   --a-progress-button-solid-track: color-mix(
     in srgb,
     var(--a-progress-button-color) 12%,
@@ -159,14 +158,15 @@ export default defineComponent({
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 42px;
+  height: var(--a-control-height, 40px);
   line-height: 30px;
   padding: 4px 20px;
-  border-radius: var(--a-radius, 14px);
+  border-radius: var(--a-control-radius, 14px);
   border: 1px solid var(--a-progress-button-color);
   background: var(--a-surface-control, var(--bg));
-  color: var(--a-progress-button-color);
-  font-size: 14px;
+  background-image: var(--a-control-sheen, none);
+  color: color-mix(in srgb, var(--a-progress-button-text) 68%, var(--text));
+  font-size: var(--a-font-size, 14px);
   font-weight: 600;
   letter-spacing: 0.05rem;
   text-shadow: none;
@@ -202,20 +202,20 @@ export default defineComponent({
       width var(--a-progress-button-bar-duration) var(--a-progress-button-bar-ease),
       background var(--anim-duration-quick, 120ms) ease;
     z-index: 0;
-    will-change: width;
   }
 
   &__stripes {
+    --a-progress-button-stripe: color-mix(in srgb, var(--a-progress-button-color) 18%, transparent);
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background-image: linear-gradient(
       45deg,
-      color-mix(in srgb, var(--a-progress-button-color) 28%, transparent) 25%,
+      var(--a-progress-button-stripe) 25%,
       transparent 25%,
       transparent 50%,
-      color-mix(in srgb, var(--a-progress-button-color) 28%, transparent) 50%,
-      color-mix(in srgb, var(--a-progress-button-color) 28%, transparent) 75%,
+      var(--a-progress-button-stripe) 50%,
+      var(--a-progress-button-stripe) 75%,
       transparent 75%,
       transparent
     );
@@ -277,21 +277,21 @@ export default defineComponent({
   width: 100%;
 }
 .a-progress-button--small {
-  height: 32px;
-  line-height: 30px;
+  height: var(--a-control-height-sm, 32px);
+  line-height: 24px;
   padding: 3px 14px;
-  font-size: 12px;
-  border-radius: var(--a-radius-sm, 10px);
+  font-size: var(--a-font-size-xs, 12px);
+  border-radius: var(--a-control-radius-sm, 10px);
 }
 .a-progress-button--small.a-progress-button--round {
   border-radius: var(--a-radius-full, 999px);
 }
 .a-progress-button--large {
-  height: 52px;
-  line-height: 36px;
+  height: var(--a-control-height-lg, 48px);
+  line-height: 34px;
   padding: 6px 24px;
-  font-size: 16px;
-  border-radius: var(--a-radius-lg, 18px);
+  font-size: var(--a-font-size-lg, 16px);
+  border-radius: var(--a-control-radius-lg, 18px);
 }
 .a-progress-button--large.a-progress-button--round {
   border-radius: var(--a-radius-full, 999px);
@@ -300,19 +300,28 @@ export default defineComponent({
 // status tints
 .a-progress-button--secondary {
   --a-progress-button-color: var(--secondary);
+  --a-progress-button-text: var(--a-secondary-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-secondary-fill, var(--a-progress-button-color));
 }
 .a-progress-button--success {
   --a-progress-button-color: var(--success);
+  --a-progress-button-text: var(--a-success-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-success-fill, var(--a-progress-button-color));
 }
 .a-progress-button--warn {
   --a-progress-button-color: var(--warn);
-  --a-progress-button-solid-filled-text: var(--text, #202426);
+  --a-progress-button-text: var(--a-warn-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-warn-fill, var(--a-progress-button-color));
 }
 .a-progress-button--danger {
   --a-progress-button-color: var(--danger);
+  --a-progress-button-text: var(--a-danger-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-danger-fill, var(--a-progress-button-color));
 }
 .a-progress-button--info {
   --a-progress-button-color: var(--info);
+  --a-progress-button-text: var(--a-info-text, var(--a-progress-button-color));
+  --a-progress-button-solid-fill: var(--a-info-fill, var(--a-progress-button-color));
 }
 
 // solid variant — borderless, with the root background image sized to progress.
@@ -320,15 +329,14 @@ export default defineComponent({
 .a-progress-button--solid {
   border: 0;
   background-color: var(--a-progress-button-solid-track);
-  background-image: linear-gradient(
-    90deg,
-    var(--a-progress-button-solid-fill),
-    var(--a-progress-button-solid-fill)
+  --a-progress-button-ink: color-mix(
+    in srgb, #001220 var(--a-progress-button-solid-shade), var(--a-progress-button-solid-fill)
   );
+  background-image: linear-gradient(90deg, var(--a-progress-button-ink), var(--a-progress-button-ink));
   background-repeat: no-repeat;
   background-position: left center;
   background-size: var(--a-progress-button-progress) 100%;
-  color: var(--a-progress-button-color);
+  color: color-mix(in srgb, var(--a-progress-button-text) 68%, var(--text));
   text-shadow: none;
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
@@ -344,10 +352,10 @@ export default defineComponent({
   }
 
   &:hover:not(.a-progress-button--disabled) {
-    --a-progress-button-solid-fill: color-mix(in srgb, var(--a-progress-button-color) 88%, var(--a-progress-button-solid-shade));
+    --a-progress-button-solid-shade: 6%;
   }
   &:active:not(.a-progress-button--disabled) {
-    --a-progress-button-solid-fill: color-mix(in srgb, var(--a-progress-button-color) 78%, var(--a-progress-button-solid-shade));
+    --a-progress-button-solid-shade: 12%;
   }
   &:focus-visible {
     box-shadow:
@@ -356,8 +364,15 @@ export default defineComponent({
   }
 }
 
+// A light stripe on a solid warning fill washes out the white label.
+.a-progress-button--solid:not(.a-progress-button--indeterminate) .a-progress-button__stripes {
+  --a-progress-button-stripe: rgb(0 18 32 / 14%);
+}
+
 .a-progress-button--striped.a-progress-button--active .a-progress-button__stripes {
-  animation: a-progress-button-stripes 0.7s linear infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: a-progress-button-stripes 0.7s linear infinite;
+  }
 }
 
 @keyframes a-progress-button-stripes {
@@ -369,29 +384,23 @@ export default defineComponent({
   }
 }
 
-// indeterminate — a sliding sliver of the solid fill sweeps across the button
-.a-progress-button--indeterminate {
-  .a-progress-button__bar {
-    width: 35% !important;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--a-progress-button-fill),
-      var(--a-progress-button-fill-strong),
-      transparent
-    );
-    animation: a-progress-button-indeterminate 1.1s var(--a-ease-soft, ease-in-out) infinite;
-  }
-}
-.a-progress-button--solid.a-progress-button--indeterminate .a-progress-button__bar {
+// A single label sits above the moving sliver, so use the lighter fill
+// in both modes. Only determinate solid buttons have a clipped second label.
+.a-progress-button--indeterminate:not(.a-progress-button--disabled) .a-progress-button__bar {
+  width: 35% !important;
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--a-progress-button-solid-fill) 55%, transparent),
-    var(--a-progress-button-solid-fill),
-    color-mix(in srgb, var(--a-progress-button-solid-fill) 55%, transparent),
+    var(--a-progress-button-fill),
+    var(--a-progress-button-fill-strong),
     transparent
   );
+  @media (prefers-reduced-motion: no-preference) {
+    animation: a-progress-button-indeterminate 1.1s var(--a-ease-soft, ease-in-out) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    width: 100% !important;
+  }
 }
 .a-progress-button--solid.a-progress-button--indeterminate {
   background-size: 0 100%;
@@ -410,13 +419,17 @@ export default defineComponent({
   cursor: not-allowed;
   border-color: transparent;
   background: var(--bg-disabled) !important;
-  color: var(--text-disabled) !important;
+  color: color-mix(in srgb, var(--text-disabled) 75%, var(--text)) !important;
   text-shadow: none;
-  box-shadow: 0 3px 12px var(--shadow-5);
+  box-shadow: none;
 
   .a-progress-button__bar {
-    background: color-mix(in srgb, var(--text-disabled) 24%, transparent);
+    background: color-mix(in srgb, var(--text-disabled) 12%, transparent);
+    animation: none;
     transition: none;
+  }
+  .a-progress-button__stripes {
+    display: none;
   }
   .a-progress-button__inner {
     color: inherit;

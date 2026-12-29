@@ -6,7 +6,10 @@
       { 'a-pagination--animated': animated, 'a-pagination--shown': shown },
     ]"
   >
-    <div
+    <button
+      type="button"
+      aria-label="Previous page"
+      :disabled="shouldDisablePrev"
       :class="[
         'a-pagination__guide',
         'a-pagination__prev',
@@ -15,26 +18,27 @@
       @click="handlePrevClicked"
     >
       <Icon :icon="prevIcon" />
-    </div>
+    </button>
     <div ref="pagesRef" class="a-pagination__pages">
-      <div class="a-pagination__indicator" :style="indicatorStyle">
+      <div aria-hidden="true" class="a-pagination__indicator" :style="indicatorStyle">
         <span>{{ currentPage }}</span>
       </div>
-      <div
-        v-for="item in displayList"
-        :key="item.value"
-        :data-value="item.value"
-        :class="{
-          'a-pagination__page': true,
-          'a-pagination__page--selected': item.value === pagination?.current,
-          'a-pagination__page--disabled': item.disabled,
-        }"
-        @click="() => handlePageClicked(item.value)"
-      >
-        <span>{{ item.text }}</span>
-      </div>
+      <template v-for="page in displayList" :key="page">
+        <button
+          v-if="typeof page === 'number'"
+          type="button"
+          :class="['a-pagination__page', { 'a-pagination__page--selected': page === currentPage }]"
+          :aria-current="page === currentPage ? 'page' : undefined"
+          :data-value="page"
+          @click="handlePageClicked(page)"
+        ><span>{{ page }}</span></button>
+        <span v-else aria-hidden="true" class="a-pagination__page a-pagination__page--disabled">…</span>
+      </template>
     </div>
-    <div
+    <button
+      type="button"
+      aria-label="Next page"
+      :disabled="shouldDisableNext"
       :class="[
         'a-pagination__guide',
         'a-pagination__next',
@@ -43,7 +47,7 @@
       @click="handleNextClicked"
     >
       <Icon :icon="nextIcon" />
-    </div>
+    </button>
   </div>
 </template>
 
@@ -53,6 +57,7 @@ import { Icon } from '@iconify/vue';
 import type { CSSProperties, PropType } from 'vue';
 import { defineComponent } from 'vue';
 
+import { currentPage, pageCount, paginationPages, revealCurrent } from '../../../../svelte/src/internal/pagination.js';
 import type { PaginationMeta, PaginationShape } from './types';
 
 export default defineComponent({
@@ -88,6 +93,8 @@ export default defineComponent({
   emits: ['change', 'update:pagination'],
   data() {
     return {
+      observer: undefined as ResizeObserver | undefined,
+      frame: 0,
       animated: false,
       shown: false,
       indicatorStyle: { opacity: 0 } as CSSProperties,
@@ -95,114 +102,23 @@ export default defineComponent({
   },
   computed: {
     currentPage() {
-      return this.pagination?.current || 1;
+      return currentPage(this.totalPages, this.pagination?.current);
     },
     totalPages() {
-      if (!this.pagination?.pageSize || !this.pagination?.total) {
-        console.warn('[a-pagination] wrong pageSize or total value.');
-        return 0;
-      }
-      const totalPageValue = this.pagination.total / this.pagination.pageSize;
-      if (`${totalPageValue}`.includes('.')) {
-        return Math.floor(totalPageValue) + 1;
-      }
-      return totalPageValue;
-    },
-    startPageCount() {
-      return Math.min(this.boundaryCount, this.totalPages);
-    },
-    endPageCount() {
-      return (
-        this.totalPages -
-        Math.max(this.totalPages - this.boundaryCount + 1, this.boundaryCount + 1) +
-        1
-      );
-    },
-    siblingStart() {
-      return Math.max(
-        Math.min(
-          this.currentPage - this.siblingCount,
-          this.totalPages - this.boundaryCount - this.siblingCount * 2 - 1,
-        ),
-        this.boundaryCount + 2,
-      );
-    },
-    siblingEnd() {
-      return Math.min(
-        Math.max(
-          this.currentPage + this.siblingCount,
-          this.boundaryCount + this.siblingCount * 2 + 2,
-        ),
-        this.endPageCount ? this.totalPages - this.endPageCount - 1 : this.totalPages - 1,
-      );
+      return pageCount(this.pagination?.total ?? 0, this.pagination?.pageSize ?? 0);
     },
     displayList() {
-      return [
-        // start page
-        ...Array.from({ length: this.startPageCount }, (_, idx) => ({
-          text: `${idx + 1}`,
-          value: idx + 1,
-          disabled: false,
-        })),
-        // start ellipsis
-        ...(this.siblingStart > this.boundaryCount + 2
-          ? [
-              {
-                text: '...',
-                value: -1,
-                disabled: true,
-              },
-            ]
-          : this.boundaryCount + 1 < this.totalPages - this.boundaryCount
-          ? [
-              {
-                text: `${this.boundaryCount + 1}`,
-                value: this.boundaryCount + 1,
-                disabled: false,
-              },
-            ]
-          : []),
-        // middle range
-        ...Array.from({ length: this.siblingEnd - this.siblingStart + 1 }, (_, idx) => ({
-          text: `${this.siblingStart + idx}`,
-          value: this.siblingStart + idx,
-          disabled: false,
-        })),
-        // end ellipsis
-        ...(this.siblingEnd < this.totalPages - this.boundaryCount - 1
-          ? [
-              {
-                text: '...',
-                value: -1,
-                disabled: true,
-              },
-            ]
-          : this.totalPages - this.boundaryCount > this.boundaryCount
-          ? [
-              {
-                text: `${this.totalPages - this.boundaryCount}`,
-                value: this.totalPages - this.boundaryCount,
-                disabled: false,
-              },
-            ]
-          : []),
-        // end page
-        ...Array.from({ length: this.endPageCount }, (_, idx) => ({
-          text: `${this.totalPages - this.endPageCount + idx + 1}`,
-          value: this.totalPages - this.endPageCount + idx + 1,
-          disabled: false,
-        })),
-      ];
+      return paginationPages(this.totalPages, this.currentPage, this.siblingCount, this.boundaryCount);
     },
     shouldDisablePrev() {
-      return this.currentPage > 1;
+      return this.currentPage <= 1;
     },
     shouldDisableNext() {
-      return this.currentPage < this.totalPages;
+      return this.currentPage >= this.totalPages;
     },
   },
   watch: {
-    currentPage() {
+    displayList() {
       this.$nextTick(this.updateIndicator);
     },
     shape() {
@@ -211,11 +127,19 @@ export default defineComponent({
   },
   mounted() {
     this.updateIndicator();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => this.updateIndicator());
+      this.observer.observe(this.$refs.pagesRef as HTMLElement);
+    }
     // enable the transition on the next tick so the first position set
     // (which runs without the animated flag) does not slide from 0
-    requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame(() => {
       this.animated = true;
     });
+  },
+  beforeUnmount() {
+    cancelAnimationFrame(this.frame);
+    this.observer?.disconnect();
   },
   methods: {
     emitPaginationChange(pagination: Partial<PaginationMeta>) {
@@ -249,10 +173,9 @@ export default defineComponent({
         this.shown = false;
         return;
       }
-      const containerRect = container.getBoundingClientRect();
-      const buttonRect = selected.getBoundingClientRect();
-      const left = buttonRect.left - containerRect.left;
-      const width = buttonRect.width;
+      revealCurrent(container);
+      const left = selected.offsetLeft;
+      const width = selected.offsetWidth;
       this.indicatorStyle = {
         opacity: 1,
         transform: `translateX(${left}px)`,
@@ -273,26 +196,41 @@ export default defineComponent({
 
 $regular-size: 32px;
 
-@mixin regular-size-rect() {
-  width: $regular-size;
-  height: $regular-size;
-}
-
 $indicator-squircle-clip: polygon(
-  32px 16px, 31.73px 24.14px, 30.89px 27.31px, 29.45px 29.45px, 27.31px 30.89px,
-  24.14px 31.73px, 16px 32px, 7.86px 31.73px, 4.69px 30.89px, 2.55px 29.45px,
-  1.11px 27.31px, 0.27px 24.14px, 0px 16px, 0.27px 7.86px, 1.11px 4.69px,
-  2.55px 2.55px, 4.69px 1.11px, 7.86px 0.27px, 16px 0px, 24.14px 0.27px,
-  27.31px 1.11px, 29.45px 2.55px, 30.89px 4.69px, 31.73px 7.86px
+  100% 50%, 99.1562% 75.4375%, 96.5312% 85.3438%, 92.0312% 92.0312%, 85.3438% 96.5312%,
+  75.4375% 99.1562%, 50% 100%, 24.5625% 99.1562%, 14.6563% 96.5312%, 7.96875% 92.0312%,
+  3.46875% 85.3438%, 0.84375% 75.4375%, 0% 50%, 0.84375% 24.5625%, 3.46875% 14.6563%,
+  7.96875% 7.96875%, 14.6563% 3.46875%, 24.5625% 0.84375%, 50% 0%, 75.4375% 0.84375%,
+  85.3438% 3.46875%, 92.0312% 7.96875%, 96.5312% 14.6563%, 99.1562% 24.5625%
 );
 
 .a-pagination {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
   position: relative;
+  font-size: var(--a-font-size, 14px);
+  font-variant-numeric: tabular-nums;
 
-  &__guide {
+  button {
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: inherit;
+
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+  }
+
+  button.a-pagination__guide {
+    flex: 0 0 $regular-size;
     height: $regular-size;
     color: var(--text);
     cursor: pointer;
@@ -304,7 +242,8 @@ $indicator-squircle-clip: polygon(
     position: relative;
 
     svg {
-      height: 100%;
+      width: 20px;
+      height: 20px;
       line-height: 100%;
       @include inline-center();
     }
@@ -319,27 +258,34 @@ $indicator-squircle-clip: polygon(
     transform: scale(0.96);
   }
 
-  &__guide--disabled {
+  &__guide:disabled {
     transition: none;
-    opacity: 0.7;
-    cursor: forbidden;
+    opacity: var(--a-disabled-opacity, 0.45);
+    cursor: not-allowed;
+    transform: none;
   }
 
   &__pages {
     @include inline-center();
+    justify-content: flex-start;
     position: relative;
+    min-width: 0;
+    padding: 4px 0;
+    margin: -4px 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
   }
 
   &__indicator {
     position: absolute;
-    top: 0;
+    top: 4px;
     left: 0;
     height: $regular-size;
     width: $regular-size;
     z-index: 1;
     opacity: 0;
     pointer-events: none;
-    background: linear-gradient(135deg, var(--secondary), var(--primary));
+    background: linear-gradient(135deg, var(--a-secondary-fill), var(--a-primary-fill));
     box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--primary) 45%, transparent),
       2px 2px 6px var(--shadow-8);
     border-radius: var(--a-radius-sm, 10px);
@@ -347,7 +293,8 @@ $indicator-squircle-clip: polygon(
 
     > span {
       @include inline-center();
-      @include regular-size-rect();
+      width: 100%;
+      height: $regular-size;
       line-height: $regular-size;
       color: var(--text-btn);
       font-weight: 600;
@@ -370,11 +317,13 @@ $indicator-squircle-clip: polygon(
     clip-path: none;
   }
 
+  &--shape-squircle &__page--selected,
   &--shape-squircle &__indicator {
     border-radius: 0;
     clip-path: $indicator-squircle-clip;
   }
 
+  &--shape-circle &__page,
   &--shape-circle &__indicator {
     border-radius: 50%;
     clip-path: none;
@@ -382,10 +331,11 @@ $indicator-squircle-clip: polygon(
 
   &__page {
     @include inline-center();
-    @include regular-size-rect();
-
+    height: $regular-size;
+    flex: 1 1 $regular-size;
+    min-width: min-content;
     cursor: pointer;
-    margin: 0 4px;
+    margin: 0 2px;
     transition: opacity var(--anim-duration-quick, 100ms) ease,
       color var(--anim-duration-quick, 100ms) ease,
       transform var(--anim-duration-quick, 120ms) var(--a-ease-spring, ease),
@@ -396,10 +346,11 @@ $indicator-squircle-clip: polygon(
 
     span {
       @include inline-center();
-      @include regular-size-rect();
-      position: absolute;
-      left: 0;
-      top: 0;
+      box-sizing: border-box;
+      min-width: 24px;
+      height: $regular-size;
+      padding: 0 3px;
+      position: relative;
       z-index: 2;
       color: var(--text);
       transition: color var(--anim-duration-quick, 100ms) ease;
@@ -435,10 +386,15 @@ $indicator-squircle-clip: polygon(
   &__page--selected {
     cursor: default;
     font-weight: 600;
+  }
 
-    span {
-      opacity: 0;
-    }
+  &--shown &__page--selected span {
+    opacity: 0;
+  }
+
+  &:not(&--shown) &__page--selected {
+    background: var(--a-primary-fill, var(--primary));
+    span { color: var(--text-btn); }
   }
 
   &__page--selected::before {
@@ -460,6 +416,7 @@ $indicator-squircle-clip: polygon(
   }
 
   &__page--disabled {
+    flex-basis: 22px;
     cursor: default;
   }
 
@@ -476,6 +433,14 @@ $indicator-squircle-clip: polygon(
   &__page--disabled:active {
     transform: none;
     transition: none;
+  }
+}
+
+// narrow screens: tighten page spacing so a full page window still fits a
+// phone-width row (the indicator follows the measured button positions)
+@media (max-width: 480px) {
+  .a-pagination__page {
+    margin: 0 1px;
   }
 }
 </style>

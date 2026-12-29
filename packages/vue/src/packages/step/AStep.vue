@@ -122,8 +122,7 @@ export default defineComponent({
         width: 42px;
         height: 42px;
         line-height: 42px;
-        // Solid (default): keep an opaque underlay under every tint so the
-        // connector line behind the circle never bleeds through.
+        // Keep the connector out of the numeral, including in glass mode.
         --a-step-circle-base: var(--bg-bright);
         --a-step-circle-fill: linear-gradient(
           180deg,
@@ -133,7 +132,8 @@ export default defineComponent({
         background:
           var(--a-step-circle-fill),
           var(--a-step-circle-base);
-        color: var(--text-disabled);
+        color: var(--text-secondary);
+        box-shadow: var(--a-surface-highlight, 0 0 #0000);
         border: 1px solid var(--a-step-surface-border, color-mix(in srgb, var(--border-light, var(--border)) 84%, var(--a-step-highlight)));
         box-sizing: border-box;
         border-radius: var(--a-radius-full, 50%);
@@ -161,23 +161,23 @@ export default defineComponent({
         }
       }
       &__name {
-        color: var(--text-disabled);
+        color: var(--text-secondary);
         margin-top: 8px;
-        font-weight: 500;
-        font-size: 13px;
+        font-weight: 600;
+        font-size: var(--a-font-size-sm, 13px);
         transition: all var(--anim-duration, 200ms) ease;
         letter-spacing: 0.05rem;
       }
     }
-    // completed steps use the finish color (defaults to the theme success tint).
+    // Deepen the finish color behind the light numeral.
     // the gradient stays opaque so the connector behind is fully covered.
     .a-step-item--completed {
       .a-step-item__circle {
-        --a-step-circle-base: var(--bg-bright);
+        --a-step-fill: color-mix(in srgb, var(--a-step-finish, var(--success)) 48%, #001220);
         --a-step-circle-fill: linear-gradient(
           180deg,
-          color-mix(in srgb, var(--a-step-finish, var(--success)) 96%, var(--a-step-highlight) 4%) 0%,
-          color-mix(in srgb, var(--a-step-finish, var(--success)) 82%, var(--a-step-shade) 18%) 100%
+          color-mix(in srgb, var(--a-step-fill) 96%, var(--a-step-highlight) 4%) 0%,
+          color-mix(in srgb, var(--a-step-fill) 82%, var(--a-step-shade) 18%) 100%
         );
         color: var(--text-btn, #fff);
         border-color: color-mix(in srgb, var(--a-step-finish, var(--success)) 60%, var(--a-step-highlight));
@@ -190,18 +190,16 @@ export default defineComponent({
         }
       }
       .a-step-item__name {
-        color: var(--a-step-finish, var(--success));
-        font-weight: 600;
+        color: color-mix(in srgb, var(--a-step-finish, var(--success)) 40%, var(--text));
       }
     }
     // the active step uses the primary tint
     .a-step-item--current {
       .a-step-item__circle {
-        --a-step-circle-base: var(--bg-bright);
         --a-step-circle-fill: linear-gradient(
           180deg,
-          color-mix(in srgb, var(--primary) 96%, var(--a-step-highlight) 4%) 0%,
-          color-mix(in srgb, var(--primary) 84%, var(--a-step-shade) 16%) 100%
+          color-mix(in srgb, var(--a-primary-fill, var(--primary)) 96%, var(--a-step-highlight) 4%) 0%,
+          color-mix(in srgb, var(--a-primary-fill, var(--primary)) 84%, var(--a-step-shade) 16%) 100%
         );
         color: var(--text-btn, #fff);
         transform: scale(1.04);
@@ -215,68 +213,9 @@ export default defineComponent({
         }
       }
       .a-step-item__name {
-        color: var(--primary);
-        font-weight: 600;
+        color: var(--a-primary-text, var(--primary));
       }
     }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Liquid glass style
-// Apply via <html data-anyui-style="glass"> or a subtree .a-glass wrapper.
-// The circles turn into translucent frosted pills: the connector line is meant
-// to faintly lens through, which is the glass material cue.
-// ---------------------------------------------------------------------------
-@mixin step-glass {
-  // plain (non-current / non-completed) circles become frosted control pills
-  .a-step-item__circle {
-    --a-step-circle-base: transparent;
-    --a-step-circle-fill: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--bg-bright) 70%, transparent) 0%,
-      color-mix(in srgb, var(--bg-bright) 50%, transparent) 100%
-    );
-    background:
-      var(--a-step-circle-fill);
-    border-color: var(--a-surface-border-color, color-mix(in srgb, var(--a-step-highlight) 46%, transparent));
-    -webkit-backdrop-filter: var(--a-surface-backdrop, none);
-    backdrop-filter: var(--a-surface-backdrop, none);
-    box-shadow:
-      var(--a-surface-highlight, 0 0 #0000);
-  }
-
-  // completed: keep the finish tint but make it a translucent frosted fill
-  .a-step-item--completed .a-step-item__circle {
-    --a-step-circle-base: transparent;
-    --a-step-circle-fill: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--a-step-finish, var(--success)) 72%, transparent) 0%,
-      color-mix(in srgb, var(--a-step-finish, var(--success)) 52%, transparent) 100%
-    );
-    background:
-      var(--a-step-circle-fill);
-    border-color: color-mix(in srgb, var(--a-step-finish, var(--success)) 50%, var(--a-step-highlight));
-  }
-
-  // current: keep the primary tint as a translucent frosted fill
-  .a-step-item--current .a-step-item__circle {
-    --a-step-circle-base: transparent;
-    --a-step-circle-fill: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--primary) 70%, transparent) 0%,
-      color-mix(in srgb, var(--primary) 50%, transparent) 100%
-    );
-    background:
-      var(--a-step-circle-fill);
-    border-color: color-mix(in srgb, var(--primary) 55%, var(--a-step-highlight));
-  }
-}
-
-html[data-anyui-style='glass'],
-.a-glass {
-  .a-step {
-    @include step-glass;
   }
 }
 </style>

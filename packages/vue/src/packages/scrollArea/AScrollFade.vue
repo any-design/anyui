@@ -1,10 +1,11 @@
 <template>
-  <div :class="rootClass" :style="rootStyle">
+  <div :class="rootClass" role="group" tabindex="0" @keydown="handleKeydown" :aria-label="String($attrs['aria-label'] || 'Scrollable content')" :style="rootStyle">
     <slot></slot>
   </div>
 </template>
 
 <script lang="ts">
+import { scrollOnKey } from '../../../../svelte/src/internal/a11y.js';
 import type { CSSProperties, PropType } from 'vue';
 import { computed, defineComponent } from 'vue';
 
@@ -87,6 +88,7 @@ export default defineComponent({
 
     return {
       rootClass,
+      handleKeydown: (event: KeyboardEvent) => scrollOnKey(event, event.currentTarget),
       rootStyle,
     };
   },
@@ -182,7 +184,7 @@ export default defineComponent({
     transparent 100%
   );
   --a-scroll-fade-inline-mask: linear-gradient(
-    to right,
+    to var(--a-inline-end, right),
     transparent 0,
     #000 var(--a-scroll-fade-start, 0px),
     #000 calc(100% - var(--a-scroll-fade-end, 0px)),
@@ -196,16 +198,6 @@ export default defineComponent({
   mask-origin: padding-box;
   -webkit-mask-clip: padding-box;
   mask-clip: padding-box;
-
-  &:where([dir='rtl'], [dir='rtl'] *) {
-    --a-scroll-fade-inline-mask: linear-gradient(
-      to left,
-      transparent 0,
-      #000 var(--a-scroll-fade-start, 0px),
-      #000 calc(100% - var(--a-scroll-fade-end, 0px)),
-      transparent 100%
-    );
-  }
 
   &--vertical {
     -webkit-mask-image: var(--a-scroll-fade-block-mask);
@@ -284,5 +276,10 @@ export default defineComponent({
     --a-scroll-fade-start: var(--a-scroll-fade-start-size, var(--a-scroll-fade-size, min(12%, 40px)));
     --a-scroll-fade-end: var(--a-scroll-fade-end-size, var(--a-scroll-fade-size, min(12%, 40px)));
   }
+}
+
+.a-scroll-fade:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 </style>

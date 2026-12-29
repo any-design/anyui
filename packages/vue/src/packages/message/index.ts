@@ -44,6 +44,7 @@ export * from './types';
 AMessage.install = (app: App) => {
   app.component('AMessage', AMessage);
   app.config.globalProperties.$message = message;
+  if (typeof window === 'undefined') return;
   // preload icons
   loadIcons(
     Object.keys(DefaultIcon)

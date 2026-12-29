@@ -5,7 +5,7 @@
       {{ initials }}
     </span>
     <span v-else-if="loading" class="a-avatar__loading" aria-hidden="true"></span>
-    <img v-else-if="loadedSrc" :src="loadedSrc" :alt="alt" loading="lazy" />
+    <img v-else-if="loadedSrc" :src="loadedSrc" :alt="alt ?? name ?? ''" loading="lazy" />
   </div>
 </template>
 
@@ -152,7 +152,11 @@ const showFallback = computed(() => !loadedSrc.value && !loading.value);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, var(--primary-70), var(--secondary-70));
+    background: linear-gradient(
+      135deg,
+      var(--a-primary-fill, var(--primary)),
+      var(--a-secondary-fill, var(--secondary))
+    );
     color: var(--text-btn, #fff);
     font-weight: 600;
     line-height: 1;
@@ -175,7 +179,9 @@ const showFallback = computed(() => !loadedSrc.value && !loading.value);
       border-radius: 50%;
       border: 2px solid color-mix(in srgb, var(--text-secondary) 24%, transparent);
       border-top-color: var(--text-secondary);
-      animation: a-avatar-spin 0.7s linear infinite;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: a-avatar-spin 0.7s linear infinite;
+      }
     }
   }
 }

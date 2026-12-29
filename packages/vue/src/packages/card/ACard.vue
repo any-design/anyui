@@ -1,34 +1,35 @@
 <template>
-  <a
+  <component
+    :is="link ? 'a' : 'div'"
     :class="{
       'a-card': true,
       'a-card--has-link': !!link,
       'a-card--clean': clean,
     }"
     :style="cardStyle"
-    :href="link || 'javascript:;'"
+    :href="link || undefined"
   >
-    <div v-if="hasHeader" class="a-card-header">
+    <div v-if="title || $slots.header" class="a-card-header">
       <span class="a-card-header__title">{{ title }}</span>
       <slot name="header"></slot>
     </div>
     <div
       :class="{
         'a-card-body': true,
-        'a-card-body--no-header': !hasHeader,
-        'a-card-body--no-footer': !hasFooter,
+        'a-card-body--no-header': !title && !$slots.header,
+        'a-card-body--no-footer': !$slots.footer,
       }"
     >
       <slot></slot>
     </div>
-    <div v-if="hasFooter" class="a-card-footer" name="footer">
+    <div v-if="$slots.footer" class="a-card-footer" name="footer">
       <slot name="footer"></slot>
     </div>
-  </a>
+  </component>
 </template>
 
 <script lang="ts">
-import { defineComponent, useSlots, computed } from 'vue';
+import { defineComponent, computed } from 'vue';
 
 export default defineComponent({
   name: 'ACard',
@@ -55,16 +56,11 @@ export default defineComponent({
     },
   },
   setup(props) {
-    const hasHeader = !!useSlots().header || !!props.title;
-    const hasFooter = !!useSlots().footer;
-
     const cardStyle = computed(() => ({
-      width: typeof props.width === 'number' ? `${props.width}px` : props.width,
+      width: typeof props.width === 'number' || /^\d+$/.test(props.width) ? `${props.width}px` : props.width,
     }));
 
     return {
-      hasHeader,
-      hasFooter,
       cardStyle,
     };
   },
@@ -73,14 +69,20 @@ export default defineComponent({
 
 <style lang="scss">
 .a-card {
+  box-sizing: border-box;
+  max-width: 100%;
   height: max-content;
   position: relative;
+  // Linked cards keep the same body text color as plain cards.
+  color: var(--text);
+  font-weight: 500;
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     var(--a-shadow-sm, 0 2px 6px var(--shadow-4));
   border-radius: var(--a-radius-xl, 22px);
   overflow: hidden;
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, var(--line));
@@ -96,13 +98,11 @@ export default defineComponent({
     padding: 14px 20px 6px 20px;
     &__title {
       color: var(--text);
-      font-size: 16px;
+      font-size: var(--a-font-size-lg, 16px);
       font-weight: 700;
       width: 100%;
       line-height: 28px;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
+      overflow-wrap: anywhere;
       letter-spacing: 0.02rem;
     }
   }
@@ -111,6 +111,8 @@ export default defineComponent({
     height: max-content;
     position: relative;
     padding: 0px 20px 12px 20px;
+    font-size: var(--a-font-size, 14px);
+    line-height: 1.6;
   }
   &-body--no-header {
     padding-top: 14px;
@@ -123,6 +125,8 @@ export default defineComponent({
     height: max-content;
     position: relative;
     padding: 11px 20px 12px 20px;
+    font-size: var(--a-font-size-sm, 13px);
+    color: var(--text-secondary);
 
     // inset hairline divider instead of an edge-to-edge border
     &::before {

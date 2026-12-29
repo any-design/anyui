@@ -8,7 +8,7 @@
         'a-message--round': round,
       },
     ]"
-    role="dialog"
+    :role="type === 'error' || type === 'warning' ? 'alert' : 'status'"
     @click.stop
   >
     <div v-if="displayIcon" class="a-message__icon">
@@ -81,12 +81,12 @@ export default defineComponent({
 
 <style lang="scss">
 .a-message {
-  min-width: 300px;
-  max-width: 90vw;
+  min-width: min(300px, 100%, 90vw);
+  max-width: min(100%, 90vw);
   display: flex;
   align-items: center;
-  padding: 0 14px;
-  height: 40px;
+  padding: 8px 14px;
+  min-height: 40px;
   border-radius: var(--a-radius, 14px);
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
@@ -94,6 +94,7 @@ export default defineComponent({
   box-sizing: border-box;
   margin-bottom: 12px;
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -138,6 +139,7 @@ export default defineComponent({
 }
 
 .a-message__icon {
+  flex: none;
   width: 18px;
   height: 18px;
   position: relative;
@@ -150,10 +152,10 @@ export default defineComponent({
 }
 
 .a-message__text {
-  font-size: 15px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  font-size: var(--a-font-size, 14px);
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   flex: 1;
 }
 
@@ -171,7 +173,7 @@ export default defineComponent({
 }
 
 .a-message--has-icon.a-message--round {
-  padding: 0 12px;
+  padding-inline: 12px;
 }
 .a-message:last-child {
   margin-bottom: 0;
@@ -179,11 +181,11 @@ export default defineComponent({
 
 .a-message--round {
   border-radius: var(--a-radius-full, 999px);
-  padding: 0 16px;
+  padding-inline: 16px;
 }
 
 @mixin colored-message($color) {
-  background: var(--#{$color});
+  background: var(--a-#{$color}-fill, var(--#{$color}));
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     0 6px 18px -6px color-mix(in srgb, var(--#{$color}) 55%, transparent),

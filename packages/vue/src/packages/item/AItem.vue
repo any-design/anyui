@@ -1,6 +1,5 @@
 <template>
-  <component
-    :is="rootTag"
+  <div
     :class="[
       'a-item',
       {
@@ -10,26 +9,31 @@
         'a-item--disabled': disabled,
       },
     ]"
-    :href="rootTag === 'a' ? href : undefined"
-    :tabindex="interactive ? 0 : undefined"
-    :role="interactive && rootTag !== 'a' ? 'button' : undefined"
     :aria-disabled="disabled || undefined"
-    @click="handleClick"
-    @keydown="handleKeydown"
   >
-    <div v-if="$slots.media" class="a-item__media">
-      <slot name="media"></slot>
-    </div>
-    <div class="a-item__content">
-      <slot>
-        <div v-if="title" class="a-item__title">{{ title }}</div>
-        <div v-if="description" class="a-item__description">{{ description }}</div>
-      </slot>
-    </div>
-    <div v-if="$slots.actions" class="a-item__actions">
+    <component
+      :is="rootTag"
+      class="a-item__main"
+      :href="rootTag === 'a' ? href : undefined"
+      :tabindex="interactive && !href ? 0 : undefined"
+      :role="interactive && rootTag !== 'a' ? 'button' : undefined"
+      @click="handleClick"
+      @keydown="handleKeydown"
+    >
+      <div v-if="$slots.media" class="a-item__media">
+        <slot name="media"></slot>
+      </div>
+      <div class="a-item__content">
+        <slot>
+          <div v-if="title" class="a-item__title">{{ title }}</div>
+          <div v-if="description" class="a-item__description">{{ description }}</div>
+        </slot>
+      </div>
+    </component>
+    <div v-if="$slots.actions" class="a-item__actions" :inert="disabled">
       <slot name="actions"></slot>
     </div>
-  </component>
+  </div>
 </template>
 
 <script lang="ts">
@@ -97,7 +101,7 @@ export default defineComponent({
       this.$emit('click', event);
     },
     handleKeydown(event: KeyboardEvent) {
-      if (!this.interactive || this.rootTag === 'a') {
+      if (!this.interactive || this.rootTag === 'a' || event.target !== event.currentTarget || event.repeat) {
         return;
       }
       if (event.key === 'Enter' || event.key === ' ') {
@@ -123,6 +127,17 @@ export default defineComponent({
     background-color var(--anim-duration-quick, 120ms) ease,
     transform var(--anim-duration-quick, 120ms) var(--a-ease-spring, ease);
 
+  &__main {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    border-radius: inherit;
+  }
+
   &__media {
     width: 38px;
     height: 38px;
@@ -132,7 +147,7 @@ export default defineComponent({
     justify-content: center;
     border-radius: var(--a-radius-sm, 10px);
     background: var(--primary-12);
-    color: var(--primary);
+    color: var(--a-primary-text, var(--primary));
     font-size: 18px;
   }
 
@@ -145,7 +160,7 @@ export default defineComponent({
   }
 
   &__title {
-    font-size: 14.5px;
+    font-size: var(--a-font-size, 14px);
     font-weight: 600;
     line-height: 20px;
     color: var(--text);
@@ -155,7 +170,7 @@ export default defineComponent({
   }
 
   &__description {
-    font-size: 13px;
+    font-size: var(--a-font-size-sm, 13px);
     line-height: 18px;
     color: var(--text-secondary);
     display: -webkit-box;
@@ -184,12 +199,12 @@ export default defineComponent({
   }
 
   .a-item__title {
-    font-size: 13.5px;
+    font-size: var(--a-font-size-sm, 13px);
     line-height: 18px;
   }
 
   .a-item__description {
-    font-size: 12.5px;
+    font-size: var(--a-font-size-xs, 12px);
     line-height: 16px;
   }
 }
@@ -197,21 +212,28 @@ export default defineComponent({
 .a-item--outline {
   border: 1px solid var(--line);
   background: var(--a-surface-control, var(--bg-bright));
+  background-image: var(--a-control-sheen, none);
 }
 
 .a-item--clickable {
-  cursor: pointer;
   user-select: none;
 
-  &:hover {
+  .a-item__main {
+    cursor: pointer;
+    margin: -8px;
+    padding: 8px;
+    outline: none;
+  }
+
+  &:has(> .a-item__main:hover) {
     background: var(--a-item-hover-bg, var(--bg-hover));
   }
 
-  &:active {
+  &:has(> .a-item__main:active) {
     transform: scale(0.985);
   }
 
-  &:focus-visible {
+  &:has(> .a-item__main:focus-visible) {
     outline: none;
     box-shadow: var(--a-focus-ring, 0 0 0 3px var(--primary-18));
   }

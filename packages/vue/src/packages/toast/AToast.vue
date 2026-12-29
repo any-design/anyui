@@ -80,6 +80,7 @@ export default defineComponent({
   padding: 14px 16px;
   border-radius: var(--a-radius-lg, 18px);
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -108,7 +109,7 @@ export default defineComponent({
   }
 
   &__title {
-    font-size: 14.5px;
+    font-size: var(--a-font-size, 14px);
     font-weight: 600;
     line-height: 22px;
     letter-spacing: 0.02rem;
@@ -117,7 +118,7 @@ export default defineComponent({
   }
 
   &__content {
-    font-size: 13.5px;
+    font-size: var(--a-font-size-sm, 13px);
     line-height: 20px;
     color: var(--text-secondary);
     word-break: break-word;

@@ -1,25 +1,31 @@
 <template>
   <div
-    :class="{
+    :style="$attrs.style as StyleValue"
+    :class="[$attrs.class, {
       'a-otp-input': true,
       [`a-otp-input--${size}`]: size !== 'default',
       'a-otp-input--disabled': disabled,
-    }"
+    }]"
     role="group"
     :aria-disabled="disabled"
-    @pointerdown.prevent="handlePointerDown"
+    @pointerdown.prevent="focusAt(storedValue.length)"
   >
     <input
+      v-bind="fieldAttrs()"
       ref="inputRef"
       class="a-otp-input__hidden-input"
-      type="text"
+      :type="masked ? 'password' : 'text'"
+      :value="storedValue"
+      :aria-label="String($attrs['aria-label'] || 'One-time code')"
       inputmode="numeric"
       autocomplete="one-time-code"
       :disabled="disabled"
-      @keydown="handleKeyDown"
+      @keydown="handleKeydown"
+      @input="handleInput"
+      @compositionend="handleInput"
       @paste="handlePaste"
-      @focus="focused = true"
-      @blur="focused = false"
+      @focus="focusAt(activeIndex)"
+      @blur="handleBlur"
     />
     <div
       v-for="(char, index) in cells"
@@ -29,8 +35,8 @@
         'a-otp-input__cell--filled': !!char,
         'a-otp-input__cell--active': focused && index === activeIndex,
       }"
-      role="presentation"
-      @pointerdown.prevent="handleCellPointerDown(index)"
+      aria-hidden="true"
+      @pointerdown.stop.prevent="focusAt(index)"
     >
       <transition name="a-trans-otp-char">
         <span v-if="char" class="a-otp-input__char">{{ masked ? '•' : char }}</span>
@@ -40,12 +46,15 @@
 </template>
 
 <script lang="ts">
-import type { PropType } from 'vue';
-import { computed, defineComponent, onBeforeMount, onMounted, ref, watch } from 'vue';
+import { useFieldAttrs, useFieldEvents } from '../formItem/useFieldEvents';
+import type { StyleValue, PropType } from 'vue';
+import { computed, defineComponent, nextTick, onMounted, ref, watch } from 'vue';
 
+import { otpIndex, otpInput, otpKeydown, otpLength, otpPaste, otpValue, selectOtpCell } from '../../../../svelte/src/internal/otp.js';
 import type { AOtpInputSize } from './types';
 
 export default defineComponent({
+  inheritAttrs: false,
   name: 'AOtpInput',
   props: {
     // the code which will be bound to this component.
@@ -80,135 +89,69 @@ export default defineComponent({
   emits: ['update:modelValue', 'complete'],
   setup(props, { emit }) {
     const inputRef = ref<HTMLInputElement | undefined>();
-    const storedValue = ref('');
-    const activeIndex = ref(0);
+    const storedValue = ref(otpValue(props.modelValue, props.length));
+    const activeIndex = ref(otpIndex(storedValue.value.length, storedValue.value, props.length));
     const focused = ref(false);
-
-    const normalize = (value: string) => value.replace(/\s/g, '').slice(0, props.length);
-
-    const cells = computed(() => {
-      const chars: string[] = [];
-      for (let i = 0; i < props.length; i += 1) {
-        chars.push(storedValue.value[i] || '');
-      }
-      return chars;
-    });
-
-    const clampActiveIndex = (index: number) =>
-      Math.min(Math.max(index, 0), Math.min(storedValue.value.length, props.length - 1));
-
-    const setValue = (next: string) => {
-      const normalized = normalize(next);
-      if (normalized === storedValue.value) {
-        return;
-      }
-      storedValue.value = normalized;
-      emit('update:modelValue', normalized);
-      if (normalized.length === props.length) {
-        emit('complete', normalized);
-      }
-    };
-
-    const handlePointerDown = () => {
-      if (props.disabled) {
-        return;
-      }
-      activeIndex.value = clampActiveIndex(storedValue.value.length);
-      inputRef.value?.focus();
-    };
-
-    const handleCellPointerDown = (index: number) => {
-      if (props.disabled) {
-        return;
-      }
-      activeIndex.value = clampActiveIndex(index);
-      inputRef.value?.focus();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (props.disabled) {
-        return;
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        activeIndex.value = clampActiveIndex(activeIndex.value - 1);
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        activeIndex.value = clampActiveIndex(activeIndex.value + 1);
-        return;
-      }
-      if (e.key === 'Backspace') {
-        e.preventDefault();
-        const value = storedValue.value;
-        if (!value.length) {
-          return;
-        }
-        if (activeIndex.value < value.length) {
-          // clear the current cell, the rest shifts left
-          setValue(value.slice(0, activeIndex.value) + value.slice(activeIndex.value + 1));
-          activeIndex.value = clampActiveIndex(activeIndex.value - 1);
-        } else {
-          // current cell is empty, clear the previous one and retreat
-          setValue(value.slice(0, -1));
-          activeIndex.value = clampActiveIndex(activeIndex.value - 1);
-        }
-        return;
-      }
-      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        const value = storedValue.value;
-        if (activeIndex.value < value.length) {
-          setValue(value.slice(0, activeIndex.value) + e.key + value.slice(activeIndex.value + 1));
-        } else if (value.length < props.length) {
-          setValue(value + e.key);
-        }
-        activeIndex.value = clampActiveIndex(activeIndex.value + 1);
-      }
-    };
-
-    const handlePaste = (e: ClipboardEvent) => {
-      e.preventDefault();
-      if (props.disabled) {
-        return;
-      }
-      const pasted = normalize(e.clipboardData?.getData('text') || '');
-      if (!pasted) {
-        return;
-      }
-      setValue(pasted);
-      activeIndex.value = clampActiveIndex(pasted.length);
-    };
-
-    watch(
-      () => props.modelValue,
-      () => {
-        storedValue.value = normalize(props.modelValue);
-        activeIndex.value = clampActiveIndex(activeIndex.value);
-      },
+    const cells = computed(() =>
+      Array.from({ length: otpLength(props.length) }, (_, index) => storedValue.value[index] || ''),
     );
 
-    onBeforeMount(() => {
-      storedValue.value = normalize(props.modelValue);
-      activeIndex.value = clampActiveIndex(storedValue.value.length);
+    const form = useFieldEvents(() => {
+      storedValue.value = '';
+      activeIndex.value = 0;
+      emit('update:modelValue', '');
+    });
+    const handleBlur = () => {
+      focused.value = false;
+      form?.emit('blur');
+    };
+    const selectCell = () => selectOtpCell(inputRef.value, activeIndex.value);
+
+    const focusAt = (index: number) => {
+      if (props.disabled) return;
+      activeIndex.value = otpIndex(index, storedValue.value, props.length);
+      focused.value = true;
+      inputRef.value?.focus({ preventScroll: true });
+      selectCell();
+    };
+
+    const update = (raw: string, index: number) => {
+      if (props.disabled) return;
+      const next = otpValue(raw, props.length);
+      if (inputRef.value) inputRef.value.value = next;
+      activeIndex.value = otpIndex(index, next, props.length);
+      selectCell();
+      if (next === storedValue.value) return;
+      storedValue.value = next;
+      emit('update:modelValue', next);
+      form?.emit('change');
+      if (next.length === otpLength(props.length)) emit('complete', next);
+    };
+
+    const handleInput = (event: Event) => {
+      if (!(event as InputEvent).isComposing) otpInput(event.target as HTMLInputElement, props.length, update);
+    };
+
+    watch([() => props.modelValue, () => props.length], () => {
+      const next = otpValue(props.modelValue, props.length);
+      if (next !== storedValue.value) {
+        storedValue.value = next;
+        activeIndex.value = next.length;
+      }
+      activeIndex.value = otpIndex(activeIndex.value, next, props.length);
+      nextTick(selectCell);
     });
 
     onMounted(() => {
-      if (props.autoFocus && !props.disabled) {
-        inputRef.value?.focus({ preventScroll: true });
-      }
+      if (props.autoFocus) focusAt(activeIndex.value);
     });
 
     return {
-      inputRef,
-      cells,
-      activeIndex,
-      focused,
-      handlePointerDown,
-      handleCellPointerDown,
-      handleKeyDown,
-      handlePaste,
+      fieldAttrs: useFieldAttrs(),
+      inputRef, storedValue, cells, activeIndex, focused,
+      handleBlur, focusAt, handleInput,
+      handleKeydown: (event: KeyboardEvent) => otpKeydown(event, activeIndex.value, storedValue.value, update),
+      handlePaste: (event: ClipboardEvent) => otpPaste(event, props.length, update),
     };
   },
 });
@@ -219,10 +162,12 @@ export default defineComponent({
   position: relative;
   display: inline-flex;
   gap: 8px;
+  max-width: 100%;
   cursor: text;
 
   &__hidden-input {
     position: absolute;
+    font-size: 16px;
     width: 1px;
     height: 1px;
     padding: 0;
@@ -232,17 +177,19 @@ export default defineComponent({
   }
 
   &__cell {
-    width: 44px;
-    height: 44px;
+    width: var(--a-control-height, 40px);
+    height: var(--a-control-height, 40px);
     display: flex;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--border);
-    border-radius: var(--a-radius-sm, 10px);
+    border-radius: var(--a-control-radius, 14px);
     background: var(--a-surface-input, var(--bg-semi-light));
+    background-image: var(--a-control-sheen, none);
     box-sizing: border-box;
     color: var(--text);
-    font-size: 18px;
+    font-size: var(--a-font-size-xl, 18px);
+    font-variant-numeric: tabular-nums;
     box-shadow:
       var(--a-surface-highlight, 0 0 #0000),
       var(--a-shadow-xs, 1px 3px 10px var(--shadow-4));
@@ -273,10 +220,10 @@ export default defineComponent({
   gap: 6px;
 
   .a-otp-input__cell {
-    width: 34px;
-    height: 34px;
-    border-radius: var(--a-radius-xs, 8px);
-    font-size: 14px;
+    width: var(--a-control-height-sm, 32px);
+    height: var(--a-control-height-sm, 32px);
+    border-radius: var(--a-control-radius-sm, 10px);
+    font-size: var(--a-font-size, 14px);
   }
 }
 
@@ -284,9 +231,10 @@ export default defineComponent({
   gap: 10px;
 
   .a-otp-input__cell {
-    width: 54px;
-    height: 54px;
-    border-radius: var(--a-radius, 14px);
+    width: var(--a-control-height-lg, 48px);
+    height: var(--a-control-height-lg, 48px);
+    border-radius: var(--a-control-radius-lg, 18px);
+    // display numerals: one step above the type scale
     font-size: 22px;
   }
 }
@@ -296,6 +244,8 @@ export default defineComponent({
 
   .a-otp-input__cell {
     color: var(--text-disabled);
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
     background: var(--bg-disabled);
   }
 }

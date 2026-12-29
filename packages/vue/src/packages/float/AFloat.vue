@@ -171,12 +171,13 @@ export default defineComponent({
     top: 0;
     left: 0;
     z-index: -1;
-    backdrop-filter: blur(20px);
+    // The content already samples the backdrop. Avoid a second full-screen blur.
   }
 
   &__content {
     height: max-content;
     background: var(--a-surface, var(--bg-semi-light));
+    background-image: var(--a-surface-sheen, none);
     -webkit-backdrop-filter: var(--a-surface-backdrop, none);
     backdrop-filter: var(--a-surface-backdrop, none);
     border: 1px solid var(--a-surface-border-color, transparent);

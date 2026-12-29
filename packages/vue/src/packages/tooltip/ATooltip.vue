@@ -8,18 +8,13 @@
     :transition="transition"
     :zIndex="zIndex"
     :popupClass="popupClass"
-    :triggerType="popperTriggerType"
+    kind="tooltip"
+    :disabled="disabled"
+    :openDelay="openDelay"
+    :triggerType="triggerType"
     @popupStatusChanged="handlePopupStatusChanged"
   >
-    <span
-      v-if="useManualHover"
-      class="a-tooltip__trigger"
-      @mouseenter="handleTriggerEnter"
-      @mouseleave="handleTriggerLeave"
-    >
-      <slot></slot>
-    </span>
-    <slot v-else></slot>
+    <slot></slot>
     <template #popup>
       <div class="a-tooltip" :style="tooltipStyle">
         <slot name="content">{{ content }}</slot>
@@ -105,58 +100,14 @@ export default defineComponent({
     },
   },
   emits: ['visible-change'],
-  data() {
-    return {
-      openTimeout: undefined as ReturnType<typeof setTimeout> | undefined,
-      closeTimeout: undefined as ReturnType<typeof setTimeout> | undefined,
-    };
-  },
   computed: {
-    // when an open delay is needed on hover, the popper is driven manually
-    useManualHover(): boolean {
-      return !this.disabled && this.triggerType === 'hover' && this.openDelay > 0;
-    },
-    popperTriggerType(): APopperTriggerType {
-      if (this.disabled || this.useManualHover) {
-        return 'manual';
-      }
-      return this.triggerType;
-    },
     tooltipStyle() {
       return {
-        maxWidth: formatStyleSize(this.maxWidth),
+        maxWidth: `min(${formatStyleSize(this.maxWidth)}, calc(100vw - 16px))`,
       };
     },
   },
-  beforeUnmount() {
-    this.clearTimers();
-  },
   methods: {
-    clearTimers() {
-      if (this.openTimeout) {
-        clearTimeout(this.openTimeout);
-        this.openTimeout = undefined;
-      }
-      if (this.closeTimeout) {
-        clearTimeout(this.closeTimeout);
-        this.closeTimeout = undefined;
-      }
-    },
-    getPopperRef() {
-      return this.$refs.popper as InstanceType<typeof APopper> | undefined;
-    },
-    handleTriggerEnter() {
-      this.clearTimers();
-      this.openTimeout = setTimeout(() => {
-        this.getPopperRef()?.show();
-      }, this.openDelay);
-    },
-    handleTriggerLeave() {
-      this.clearTimers();
-      this.closeTimeout = setTimeout(() => {
-        this.getPopperRef()?.hide();
-      }, this.hideDelay);
-    },
     handlePopupStatusChanged(visible: boolean) {
       // will be emitted when the tooltip visibility changed
       this.$emit('visible-change', visible);
@@ -171,7 +122,7 @@ export default defineComponent({
   width: max-content;
   padding: 6px 12px;
   border-radius: var(--a-radius-sm, 10px);
-  font-size: 12.5px;
+  font-size: var(--a-font-size-xs, 12px);
   line-height: 18px;
   // inverted surface: dark panel on light theme, flips automatically in dark
   // theme since the color variables flip — intentionally no backdrop blur
@@ -181,7 +132,4 @@ export default defineComponent({
   overflow-wrap: break-word;
 }
 
-.a-tooltip__trigger {
-  height: max-content;
-}
 </style>

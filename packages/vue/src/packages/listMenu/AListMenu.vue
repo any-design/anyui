@@ -40,7 +40,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits(['update:modelValue', 'change']);
 
 const currentSelected = ref<string | number | undefined>(props.modelValue);
 
@@ -64,6 +64,7 @@ const generateDisplayItems = (list: AListMenuItemConfig[]): AListMenuDisplayItem
     return {
       type: 'item',
       ...item,
+      value: item.value ?? item.label,
     };
   });
 };
@@ -96,6 +97,7 @@ const displayItems = computed<AListMenuDisplayItem[]>(() => {
 const handleItemClicked = (_: Event, item: AListMenuDisplayItem) => {
   currentSelected.value = item.value;
   emit('update:modelValue', item.value);
+  emit('change', item.value);
 };
 
 </script>
@@ -116,7 +118,7 @@ const handleItemClicked = (_: Event, item: AListMenuDisplayItem) => {
 
     span {
       color: var(--text-80);
-      font-size: 13px;
+      font-size: var(--a-font-size-xs, 12px);
     }
   }
 }

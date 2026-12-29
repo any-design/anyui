@@ -44,15 +44,9 @@ export default defineComponent({
       };
 
       if (props.round) {
-        let radius;
-        if (typeof props.height === 'string') {
-          let template = props.height.replace(/d+/, '{size}');
-          radius = template.replace('{size}', `${parseFloat(props.height) / 2}`);
-        } else {
-          radius = `${props.height / 2}px`;
-        }
+        // half the thickness, for any CSS length (matches React and Svelte)
         Object.assign(style, {
-          'border-radius': radius,
+          'border-radius': `calc(${style.height} / 2)`,
         });
       }
 

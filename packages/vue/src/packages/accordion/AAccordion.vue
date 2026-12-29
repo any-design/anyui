@@ -43,7 +43,7 @@ export default defineComponent({
   },
   emits: ['update:modelValue', 'change'],
   setup(props, { emit }) {
-    const itemOrder = ref<Array<string | number>>([]);
+    let nextIndex = 0;
     const internalValue = ref<string | number | Array<string | number> | undefined>(
       props.modelValue,
     );
@@ -54,24 +54,7 @@ export default defineComponent({
       return [value as string | number];
     };
 
-    const registerItem = (value: string | number) => {
-      if (!itemOrder.value.includes(value)) {
-        itemOrder.value.push(value);
-      }
-    };
-
-    const isItemExpanded = (value: string | number | undefined) => {
-      const key = typeof value === 'undefined' ? itemOrder.value.length : value;
-      if (!itemOrder.value.includes(key)) registerItem(key);
-      const expanded = ref(false);
-      const sync = () => {
-        const activeKeys = normalizeArray(internalValue.value);
-        expanded.value = activeKeys.includes(key);
-      };
-      sync();
-      watch(internalValue, sync);
-      return expanded as any;
-    };
+    const isItemExpanded = (key: string | number) => normalizeArray(internalValue.value).includes(key);
 
     const emitChange = (next: string | number | Array<string | number> | undefined) => {
       internalValue.value = next;
@@ -79,8 +62,7 @@ export default defineComponent({
       emit('change', next);
     };
 
-    const toggle = (value: string | number | undefined) => {
-      const key = typeof value === 'undefined' ? itemOrder.value.length : value;
+    const toggle = (key: string | number) => {
       const activeKeys = normalizeArray(internalValue.value);
       if (props.mode === 'single') {
         if (activeKeys.includes(key)) {
@@ -100,6 +82,7 @@ export default defineComponent({
     };
 
     provide(ACCORDION_CONTEXT, {
+      nextIndex: () => nextIndex++,
       isItemExpanded,
       toggle,
     });

@@ -115,6 +115,8 @@ export default defineComponent({
   position: fixed;
   top: 24px;
   width: max-content;
+  min-width: min(300px, 90vw);
+  max-width: 90vw;
   height: max-content;
   left: 50%;
   transform: translateX(-50%);

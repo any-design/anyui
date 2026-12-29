@@ -47,7 +47,8 @@ const createFullscreenMask = (): FullscreenMaskState => {
 };
 
 const show = (options: LoadingMaskShowOptions = {}) => {
-  if (destroyTimeout) {
+  if (typeof document === 'undefined') return;
+  if (destroyTimeout !== undefined) {
     clearTimeout(destroyTimeout);
     destroyTimeout = undefined;
   }
@@ -62,7 +63,7 @@ const show = (options: LoadingMaskShowOptions = {}) => {
 };
 
 const hide = () => {
-  if (!fullscreenMask) {
+  if (!fullscreenMask || destroyTimeout !== undefined) {
     return;
   }
   fullscreenMask.visible.value = false;

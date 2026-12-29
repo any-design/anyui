@@ -1,6 +1,7 @@
 <template>
   <a-popper
     ref="popper"
+    kind="menu"
     :placement="placement"
     :offset="offset"
     :hideDelay="hideDelay"
@@ -8,7 +9,8 @@
     :transition="transition"
     :zIndex="zIndex"
     :popupClass="popupClass"
-    :triggerType="disabled ? 'manual' : triggerType"
+    :triggerType="triggerType"
+    :disabled="disabled"
     :group="group"
     @popupStatusChanged="handlePopupStatusChanged"
   >
@@ -31,6 +33,9 @@
                 'a-dropdown-menu__item--disabled': item.disabled,
               },
             ]"
+            role="menuitem"
+            tabindex="-1"
+            :aria-disabled="item.disabled || undefined"
             @click="handleItemClick(item)"
           >
             <slot name="item" :item="item">
@@ -168,6 +173,7 @@ export default defineComponent({
   min-width: 160px;
   border-radius: var(--a-radius, 14px);
   background: var(--a-surface, var(--bg-semi-light));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -190,11 +196,15 @@ export default defineComponent({
     gap: 8px;
     padding: 8px 12px;
     line-height: 20px;
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     color: var(--text);
     user-select: none;
     border-radius: var(--a-radius-sm, 10px);
     transition: background-color var(--anim-duration-quick, 120ms) ease;
+  }
+
+  &__item + &__item {
+    margin-top: 2px;
   }
 
   &__item:hover {
@@ -223,7 +233,7 @@ export default defineComponent({
   }
 
   &__item--danger {
-    color: var(--danger);
+    color: var(--a-danger-text, var(--danger));
   }
 
   &__item--danger:hover {

@@ -101,6 +101,12 @@ export default defineComponent({
     transform var(--anim-duration-slow, 320ms) var(--a-ease-spring, ease),
     opacity var(--anim-duration, 200ms) var(--a-ease-soft, ease);
 }
+// The spring overshoots the 16px gutter when a toast fills a phone screen.
+@media (max-width: 375px) {
+  .a-toast-anim-enter-active {
+    transition-timing-function: var(--a-ease-soft, ease);
+  }
+}
 .a-toast-anim-leave-active {
   // taken out of the flow so siblings can collapse smoothly
   position: absolute;

@@ -164,7 +164,7 @@ export default defineComponent({
 
   &__label {
     flex-shrink: 0;
-    font-size: 12.5px;
+    font-size: var(--a-font-size-xs, 12px);
     font-weight: 600;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -190,18 +190,20 @@ export default defineComponent({
   height: 5px;
 }
 .a-progress--small .a-progress__label {
-  font-size: 11px;
+  font-size: var(--a-font-size-xs, 12px);
 }
 .a-progress--large .a-progress__track {
   height: 12px;
 }
 .a-progress--large .a-progress__label {
-  font-size: 14px;
+  font-size: var(--a-font-size, 14px);
 }
 
 // animated stripes
 .a-progress--striped.a-progress--active .a-progress__stripes {
-  animation: a-progress-stripes 0.7s linear infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: a-progress-stripes 0.7s linear infinite;
+  }
 }
 
 @keyframes a-progress-stripes {
@@ -224,7 +226,12 @@ export default defineComponent({
       color-mix(in srgb, var(--primary) 85%, var(--a-progress-highlight)),
       transparent
     );
-    animation: a-progress-indeterminate 1.1s var(--a-ease-soft, ease-in-out) infinite;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: a-progress-indeterminate 1.1s var(--a-ease-soft, ease-in-out) infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      width: 100% !important;
+    }
   }
 
   &.a-progress--success .a-progress__fill {

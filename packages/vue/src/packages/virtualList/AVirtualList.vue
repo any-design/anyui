@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerRef" class="a-virtual-list" @scroll.passive="onContainerScroll">
+  <div ref="containerRef" class="a-virtual-list" role="group" tabindex="0" :aria-label="String($attrs['aria-label'] || 'Virtual list')" @scroll.passive="onContainerScroll">
     <div class="a-virtual-list__inner a-scroll-shadows" :style="innerStyles">
       <template v-if="displayItems.length">
         <div
@@ -29,7 +29,7 @@
  * Unlike other components that have same functions, our virtual list will not query user to set a item height getter, it will measure the suitable item height automatically.
  * Also it support dynamic item height by default.
  */
-import type { Ref, StyleValue } from 'vue';
+import type { Ref } from 'vue';
 import {
   ref,
   computed,
@@ -44,8 +44,7 @@ import {
   onBeforeMount,
 } from 'vue';
 
-import { useRefreshableComputed } from '../hooks/useRefreshable';
-
+import { createRowResizeObserver } from '../../../../svelte/src/internal/virtualRange.js';
 import AVirtualListItem from './AVirtualListItem.vue';
 import BinaryIndexedTree from './BinaryIndexedTree';
 import type { RawVirtualListItem, VirtualListItem } from './types';
@@ -106,31 +105,35 @@ const firstItemTop = ref(0);
 const biTree = ref<BinaryIndexedTree | undefined>();
 
 // item layout related
-const estimatedItemHeightRef = ref(0);
+const estimate = () => {
+  const height = props.estimatedItemHeight;
+  return height && Number.isFinite(height) && height > 0 ? height : 0;
+};
+const estimatedItemHeightRef = ref(estimate());
+const sampleSize = () => Math.max(1, Math.floor(props.firstScreenThreshold) || 10);
+let measuredHeights: number[] = [];
 
 // is items refreshing now
 const isRefreshing = ref(false);
 const shouldScrollBottomWhenRefreshing = ref(false);
 
-const { computed: innerStyles, refresh: refreshInnerStyles } = useRefreshableComputed<StyleValue>(
-  () => ({
-    height: `${scrollHeight.value}px`,
-  }),
-);
+const innerStyles = computed(() => ({ height: `${scrollHeight.value}px` }));
 
 // maps
-let itemHeightMap: Record<string, number> = {};
-let itemIdIndexMap: Record<string, number> = {};
+let itemHeightMap: Record<string, number> = Object.create(null);
+let itemIdIndexMap: Record<string, number> = Object.create(null);
 
 const clearVars = () => {
   transformedItems = [];
   displayItems.value = [];
-  itemIdIndexMap = {};
-  itemHeightMap = {};
+  itemIdIndexMap = Object.create(null);
+  itemHeightMap = Object.create(null);
   biTree.value = undefined;
   scrollHeight.value = 0;
   firstItemTop.value = 0;
-  refreshInnerStyles();
+  scrollTop.value = 0;
+  estimatedItemHeightRef.value = estimate();
+  measuredHeights = [];
 };
 
 const refreshItems = ({
@@ -144,8 +147,8 @@ const refreshItems = ({
   }
 
   // compute new height map
-  const newHeightMap: Record<string, number> = {};
-  const newItemIdIndexMap: Record<string, number> = {};
+  const newHeightMap: Record<string, number> = Object.create(null);
+  const newItemIdIndexMap: Record<string, number> = Object.create(null);
 
   const items: VirtualListItem<T>[] = [];
   const itemHeightList: number[] = [];
@@ -154,7 +157,7 @@ const refreshItems = ({
 
   for (let index = 0; index < props.items.length; index++) {
     const item = props.items[index];
-    if (!item.id) {
+    if (item.id == null || item.id === '') {
       console.warn('Item in virtual list should has an id.');
     }
     if (stopAt && index >= stopAt) {
@@ -176,7 +179,7 @@ const refreshItems = ({
     itemHeightList.push(itemHeight);
   }
 
-  biTree.value = new BinaryIndexedTree(itemHeightList);
+  biTree.value = markRaw(new BinaryIndexedTree(itemHeightList));
 
   // reset the height map
   itemHeightMap = newHeightMap;
@@ -198,7 +201,8 @@ const getDisplayStart = (startTop: number) => {
   let start = 0;
   let scrolledHeight = 0;
   if (biTree.value) {
-    start = Math.max(biTree.value.findGe(startTop) - 1, 0);
+    const match = biTree.value.findGe(startTop);
+    start = Math.max((match < 0 ? transformedItems.length : match) - 1, 0);
     scrolledHeight = biTree.value.prefixSum(start);
   }
   return {
@@ -210,23 +214,27 @@ const getDisplayStart = (startTop: number) => {
 let updateFrame: ReturnType<typeof requestAnimationFrame> | undefined;
 
 const refreshDisplayItems = () => {
-  if (updateFrame !== undefined && typeof window !== 'undefined') window.cancelAnimationFrame(updateFrame);
+  if (updateFrame !== undefined) return;
   isRefreshing.value = true;
   const update = () => {
     scrollTop.value = containerRef.value?.scrollTop || 0;
 
-    const buffer = props.buffer || 0;
-    const { start, scrolledHeight } = getDisplayStart(scrollTop.value);
-
-    let end = start;
-    let visibleHeight = -(transformedItems[start]?.__itemHeight ?? 0);
-
-    while (visibleHeight <= containerHeight.value + buffer && end < transformedItems.length) {
-      visibleHeight += transformedItems[end].__itemHeight;
-      end += 1;
+    const buffer = Math.max(0, props.buffer || 0);
+    const { start, scrolledHeight } = getDisplayStart(Math.max(0, scrollTop.value - buffer));
+    const bottom = scrollTop.value + containerHeight.value + buffer;
+    const visible: VirtualListItem<T>[] = [];
+    let top = scrolledHeight;
+    for (let index = start; index < transformedItems.length && top <= bottom; index++) {
+      const item = transformedItems[index];
+      // The tree changes after measurement. Refresh offsets only for the
+      // visible slice so slot data stays accurate without walking the list.
+      if (item.__itemScrollTop !== top) {
+        transformedItems[index] = { ...item, __itemScrollTop: top };
+      }
+      visible.push(transformedItems[index]);
+      top += item.__itemHeight;
     }
-
-    displayItems.value = markRaw(transformedItems.slice(start, end));
+    displayItems.value = markRaw(visible);
     firstItemTop.value = scrolledHeight;
 
     if (shouldScrollBottomWhenRefreshing.value) {
@@ -280,10 +288,8 @@ const onContainerScroll = () => {
   refreshDisplayItems();
 };
 
-let lastDiffs: number[] = [];
-
 const handleInitItemHeight = ({ itemId, height }: { itemId?: string; height?: number } = {}) => {
-  if (!itemId || typeof height === 'undefined' || !isFinite(height)) {
+  if (itemId == null || typeof height === 'undefined' || !isFinite(height)) {
     return;
   }
 
@@ -291,7 +297,7 @@ const handleInitItemHeight = ({ itemId, height }: { itemId?: string; height?: nu
   if (!transformedItems[itemIndex]) return;
 
   const oldHeight = itemHeightMap[itemId] || 0;
-  if (Math.floor(height) === Math.floor(oldHeight)) {
+  if (height === oldHeight) {
     return;
   }
   itemHeightMap[itemId] = height;
@@ -305,22 +311,20 @@ const handleInitItemHeight = ({ itemId, height }: { itemId?: string; height?: nu
   biTree.value?.update(itemIndex + 1, diff);
 
   // patch the scroll top to let scroll smoother
-  if (scrollDirection.value === 'up' && scrollTop.value > 0 && containerRef.value) {
+  if (scrollDirection.value === 'up' && containerRef.value && biTree.value &&
+      biTree.value.prefixSum(itemIndex + 1) - diff <= scrollTop.value) {
     containerRef.value.scrollTop += diff;
     scrollTop.value = containerRef.value.scrollTop;
   }
 
-  // choose the min one as the estimated height
-  if (height && height < estimatedItemHeightRef.value) {
-    estimatedItemHeightRef.value = height;
-  }
-
-  // use dynamic estimated height for better scroll top position
-  if (props.dynamicEstimatedHeight) {
-    lastDiffs.push(diff);
-    if (lastDiffs.length > props.firstScreenThreshold) {
-      estimatedItemHeightRef.value += lastDiffs.reduce((r, curr) => r + curr, 0) / lastDiffs.length;
-      lastDiffs = [];
+  // Average actual positive measurements. Adding differences to a moving
+  // estimate can produce negative heights when the initial estimate is high.
+  if (props.dynamicEstimatedHeight && height > 0) {
+    measuredHeights.push(height);
+    if (measuredHeights.length >= sampleSize()) {
+      estimatedItemHeightRef.value =
+        measuredHeights.reduce((sum, current) => sum + current, 0) / measuredHeights.length;
+      measuredHeights = [];
     }
   }
 
@@ -332,6 +336,10 @@ const onItemResized = (entries: ResizeObserverEntry[]) => {
   if (!componentActivated.value) return;
 
   let scrollHeightDiff = 0;
+  let anchorDiff = 0;
+  const anchorIndex = scrollDirection.value === 'up' && scrollTop.value > 0
+    ? getDisplayStart(scrollTop.value).start
+    : 0;
   let changed = false;
 
   // eslint-disable-next-line @typescript-eslint/prefer-for-of
@@ -352,6 +360,7 @@ const onItemResized = (entries: ResizeObserverEntry[]) => {
     }
     const itemIndex = itemIdIndexMap[itemId];
     if (!transformedItems[itemIndex]) continue;
+    if (!height && !containerRef.value?.getClientRects().length) continue;
     if (props.ignoreInvisibleItems) {
       const targetStyle = getComputedStyle(targetEl);
       if (targetStyle.display === 'none') {
@@ -362,6 +371,9 @@ const onItemResized = (entries: ResizeObserverEntry[]) => {
     if (heightDiff === 0) {
       continue;
     }
+    if (itemIndex < anchorIndex) {
+      anchorDiff += heightDiff;
+    }
     scrollHeightDiff += heightDiff;
     itemHeightMap[itemId] = height;
     transformedItems[itemIndex].__itemHeight = height;
@@ -370,15 +382,10 @@ const onItemResized = (entries: ResizeObserverEntry[]) => {
     biTree.value?.update(itemIndex + 1, heightDiff);
   }
 
-  if (scrollHeightDiff !== 0) {
-    scrollHeight.value += scrollHeightDiff;
-    refreshInnerStyles();
-
-    // patch the scroll top
-    if (containerRef.value && scrollTop.value > 0 && scrollDirection.value === 'up') {
-      containerRef.value.scrollTop += scrollHeightDiff;
-      scrollTop.value = containerRef.value.scrollTop;
-    }
+  scrollHeight.value += scrollHeightDiff;
+  if (anchorDiff && containerRef.value) {
+    containerRef.value.scrollTop += anchorDiff;
+    scrollTop.value = containerRef.value.scrollTop;
   }
 
   if (changed) refreshDisplayItems();
@@ -392,11 +399,10 @@ const createNoopResizeObserver = (): ResizeObserver =>
   }) as ResizeObserver;
 
 const itemResizeObserver =
-  typeof ResizeObserver === 'undefined' ? createNoopResizeObserver() : new ResizeObserver(onItemResized);
+  typeof ResizeObserver === 'undefined' ? createNoopResizeObserver() : createRowResizeObserver(onItemResized);
 
 provide('getResizeObserver', itemResizeObserver);
 
-let firstRendered = false;
 
 const firstRender = () => {
   // no items
@@ -408,14 +414,14 @@ const firstRender = () => {
     return;
   }
   // render the first screen elements
-  refreshItems({ refreshDisplay: false, stopAt: props.firstScreenThreshold });
+  refreshItems({ refreshDisplay: false, stopAt: sampleSize() });
   displayItems.value = transformedItems.slice(
     0,
-    Math.min(props.items.length, props.firstScreenThreshold),
+    Math.min(props.items.length, sampleSize()),
   );
-  refreshInnerStyles();
   // measure height of the first batch
   nextTick(() => {
+    if (!componentActivated.value) return;
     const elements = fillerRef.value?.children;
     if (!elements) {
       // no children
@@ -433,28 +439,14 @@ const firstRender = () => {
       heights.push(clientHeight);
     }
     // remove the sub pixel value
-    const measuredHeights = heights.filter((height) => height > 0);
-    if (measuredHeights.length) estimatedItemHeightRef.value = Math.min(...measuredHeights);
+    const initialHeights = heights.filter((height) => height > 0);
+    estimatedItemHeightRef.value = initialHeights.length ? Math.min(...initialHeights) : 64;
     // rerender the current screen
     refreshItems();
-    firstRendered = true;
   });
 };
 
-if (props.estimatedItemHeight) {
-  estimatedItemHeightRef.value = props.estimatedItemHeight;
-  refreshItems();
-}
-
-// render items at first set
-const items = computed(() => props.items);
-
-const stopItemWatching = watch(items, (newVal) => {
-  if (Array.isArray(newVal) && newVal.length && !estimatedItemHeightRef.value && !firstRendered) {
-    firstRender();
-    stopItemWatching();
-  }
-});
+if (estimatedItemHeightRef.value) refreshItems();
 
 const containerResizeObserver =
   typeof ResizeObserver === 'undefined'
@@ -490,19 +482,16 @@ const scrollTo = (top: number) => {
 };
 
 const scrollToItem = (idOrFunc: string | ((item: VirtualListItem<T>) => boolean)) => {
-  const id = typeof idOrFunc === 'function' ? transformedItems.find(idOrFunc)?.id : idOrFunc;
-  if (!id) {
-    return;
-  }
-  // Accumulate item heights until the target id is found.
-  let height = 0;
-  for (const item of transformedItems) {
-    if (item.id === id) {
-      break;
-    }
-    height += item.__itemHeight;
-  }
-  scrollTo(height);
+  let top = 0;
+  const index = typeof idOrFunc === 'function'
+    ? transformedItems.findIndex((item) => {
+        const match = idOrFunc(item.__itemScrollTop === top ? item : { ...item, __itemScrollTop: top });
+        top += item.__itemHeight;
+        return match;
+      })
+    : itemIdIndexMap[idOrFunc];
+  if (index === undefined || index < 0 || !biTree.value) return;
+  scrollTo(biTree.value.prefixSum(index));
 };
 
 const scrollToBottom = () => {
@@ -511,7 +500,7 @@ const scrollToBottom = () => {
   }
   // scroll down for the first time
   containerRef.value!.scrollTop = containerRef.value!.scrollHeight;
-  // the estimatedItemHeight will be smaller than the actual item height, so we need to scroll down twice to make things accurate
+  // Repeat after the last visible rows have reported their actual heights.
   if (scrollToBottomTimeout) clearTimeout(scrollToBottomTimeout);
   scrollToBottomTimeout = setTimeout(() => {
     scrollToBottomTimeout = undefined;
@@ -540,7 +529,7 @@ const startWatchItems = () => {
   cancelWatch = watch(
     () => props.items,
     (newVal) => {
-      if (firstRendered || !newVal?.length) refreshItems();
+      if (estimatedItemHeightRef.value || !newVal?.length) refreshItems();
       else firstRender();
     },
     // Track array replacement/reordering without traversing every item's data.
@@ -556,11 +545,13 @@ watch(
   },
 );
 
-onBeforeMount(() => {
-  if (props.estimatedItemHeight) {
-    estimatedItemHeightRef.value = props.estimatedItemHeight;
-  }
-  startWatchItems();
+onBeforeMount(startWatchItems);
+
+watch(() => props.estimatedItemHeight, () => {
+  estimatedItemHeightRef.value = estimate();
+  measuredHeights = [];
+  itemHeightMap = Object.create(null);
+  if (props.items?.length) firstRender();
 });
 
 onMounted(() => {
@@ -662,7 +653,7 @@ onBeforeUnmount(() => {
 .a-virtual-list::-webkit-scrollbar-thumb {
   border-radius: var(--a-radius-full, 999px);
   background: var(--scrollbar, var(--border));
-  transition: background-color 100ms ease-out;
+  transition: background-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out);
 }
 
 .a-virtual-list::-webkit-scrollbar-thumb:hover {
@@ -675,5 +666,10 @@ onBeforeUnmount(() => {
 
 .a-virtual-list::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+.a-virtual-list:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 </style>

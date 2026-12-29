@@ -6,18 +6,30 @@
       'a-upload--clickable': clickable,
       'a-upload--disabled': disabled,
     }"
+    :role="clickable ? 'button' : undefined"
+    :tabindex="clickable && !disabled ? 0 : undefined"
+    :aria-disabled="clickable && disabled ? 'true' : undefined"
     @click="handleUploadClick"
+    @keydown="handleKeydown"
     @dragenter="handleDragEnter"
     @dragover="handleDragOver"
     @dragleave="handleDragLeave"
     @drop="handleDrop"
   >
-    <slot v-if="showDefault"></slot>
-    <slot v-if="dragging" name="dragging"></slot>
-    <slot v-if="compStatus === 'uploading'" name="uploading"></slot>
-    <slot v-if="compStatus === 'error'" name="error"></slot>
-    <slot v-if="compStatus === 'success'" name="success"></slot>
-    <input ref="fileInput" type="file" hidden />
+    <slot v-if="dragging && !disabled && $slots.dragging" name="dragging"></slot>
+    <slot v-else-if="status === 'uploading' && $slots.uploading" name="uploading"></slot>
+    <slot v-else-if="status === 'error' && $slots.error" name="error"></slot>
+    <slot v-else-if="status === 'success' && $slots.success" name="success"></slot>
+    <slot v-else></slot>
+    <input
+      ref="fileInput"
+      type="file"
+      hidden
+      :accept="accept"
+      :disabled="disabled || !clickable"
+      @click.stop
+      @change="handleFileChanged"
+    />
   </div>
 </template>
 
@@ -26,6 +38,8 @@
 // It's just a template and supports exposing dropped files to its parent.
 import type { PropType } from 'vue';
 import { defineComponent } from 'vue';
+
+import { activateOnKey } from '../../../../svelte/src/internal/a11y.js';
 
 import type { UploadStatus } from './types';
 
@@ -37,6 +51,7 @@ export default defineComponent({
       type: String as PropType<UploadStatus>,
       default: '',
     },
+    accept: String,
     // if true, the uploader will be clickable
     clickable: {
       type: Boolean,
@@ -51,28 +66,16 @@ export default defineComponent({
   },
   emits: ['upload'],
   data() {
-    return {
-      dragging: false,
-      compStatus: 'default',
-    };
-  },
-  computed: {
-    showDefault() {
-      return (this.compStatus === 'default' || !this.compStatus) && !this.dragging;
-    },
+    return { dragging: false };
   },
   watch: {
-    status(val) {
-      this.compStatus = val;
+    disabled(value) {
+      if (value) this.dragging = false;
     },
-  },
-  mounted() {
-    const files = this.$refs.fileInput as HTMLElement;
-    files.addEventListener('change', this.handleFileChanged);
   },
   methods: {
     handleDragEnter(e: DragEvent) {
-      this.dragging = true;
+      if (!this.disabled) this.dragging = true;
       e.preventDefault();
     },
     handleDragOver(e: DragEvent) {
@@ -86,20 +89,11 @@ export default defineComponent({
       this.dragging = false;
     },
     handleDrop(e: DragEvent) {
-      if (this.disabled) {
-        return;
-      }
-      if (!e.dataTransfer) {
-        return;
-      }
-      const files = e.dataTransfer.files;
-      if (files?.length) {
-        // will be emitted when a file is chosen by user or be dropped in the uploader by user.
-        this.$emit('upload', files[0]);
-      }
-      this.dragging = false;
       e.preventDefault();
       e.stopPropagation();
+      this.dragging = false;
+      const file = e.dataTransfer?.files?.[0];
+      if (file && !this.disabled) this.$emit('upload', file);
     },
     handleUploadClick() {
       if (!this.clickable || this.disabled) {
@@ -107,8 +101,15 @@ export default defineComponent({
       }
       (this.$refs.fileInput as HTMLElement | undefined)?.click();
     },
+    handleKeydown(event: KeyboardEvent) {
+      if (event.target !== event.currentTarget || !this.clickable || this.disabled) return;
+      activateOnKey(event, () => this.handleUploadClick());
+    },
     handleFileChanged(e: Event) {
-      this.$emit('upload', (e.target as any)?.files?.[0]);
+      const input = e.currentTarget as HTMLInputElement;
+      const file = input.files?.[0];
+      input.value = '';
+      if (file && this.clickable && !this.disabled) this.$emit('upload', file);
     },
   },
 });
@@ -118,13 +119,18 @@ export default defineComponent({
 .a-upload {
   width: 100%;
   height: 100%;
-  border-radius: 24px;
-  filter: drop-shadow(2px 2px 4px var(--shadow-10));
+  border-radius: var(--a-radius-xl, 22px);
+  filter: drop-shadow(0 2px 6px var(--shadow-8));
   border: 2px dashed var(--border);
+  background: var(--a-surface-input, var(--bg-semi-light));
+  background-image: var(--a-control-sheen, none);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: border-color var(--anim-duration-quick, 120ms) ease,
+  box-sizing: border-box;
+  transition:
+    border-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease),
+    background-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease),
     transform var(--anim-duration-quick, 120ms) var(--a-ease-spring, ease);
 }
 
@@ -134,6 +140,13 @@ export default defineComponent({
 
 .a-upload--clickable:not(.a-upload--disabled):hover {
   border-color: var(--primary-70, var(--border));
+  background: var(--primary-4, var(--a-surface-input, var(--bg-semi-light)));
+}
+
+.a-upload--clickable:focus-visible {
+  outline: none;
+  border-color: var(--primary-80, var(--primary));
+  box-shadow: var(--a-focus-ring, 0 0 0 3px var(--primary-18));
 }
 
 .a-upload--clickable:not(.a-upload--disabled):active {
@@ -141,6 +154,7 @@ export default defineComponent({
 }
 
 .a-upload--disabled {
-  cursor: default;
+  cursor: not-allowed;
+  opacity: var(--a-disabled-opacity, 0.45);
 }
 </style>

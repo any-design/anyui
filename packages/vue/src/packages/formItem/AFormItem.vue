@@ -6,9 +6,9 @@
     }"
   >
     <div class="a-form-item-inner">
-      <div v-if="label" class="a-form-item-inner__label" :style="labelStyle">
+      <label v-if="label" ref="labelRef" :id="labelId" :for="$props.for" class="a-form-item-inner__label" @click="focusField" :style="labelStyle">
         <span>{{ label }}</span>
-      </div>
+      </label>
       <div class="a-form-item-inner__content">
         <slot></slot>
       </div>
@@ -16,16 +16,16 @@
     <Transition mode="out-in" name="a-form-item-invalid">
       <div v-if="!isValid" class="a-form-item-invalid">
         <div v-if="label" class="a-form-item-invalid__placeholder" :style="labelStyle"></div>
-        <div class="a-form-item-invalid__msg">{{ inValidMessage }}</div>
+        <div :id="errorId" role="alert" class="a-form-item-invalid__msg">{{ inValidMessage }}</div>
       </div>
     </Transition>
   </div>
 </template>
 
 <script lang="ts">
+import { connectFieldLabel, focusField } from '../../../../svelte/src/internal/fieldAttrs.js';
 import type { Handler } from 'mitt';
-import type {
-  ComputedRef} from 'vue';
+import type { ComputedRef } from 'vue';
 import {
   defineComponent,
   getCurrentInstance,
@@ -34,6 +34,9 @@ import {
   ref,
   computed,
   inject,
+  provide,
+  useId,
+  watchPostEffect,
 } from 'vue';
 
 import { getCertainParent } from '../../utils';
@@ -45,6 +48,7 @@ import formItemEventEmitterFactory from './bus';
 export default defineComponent({
   name: 'AFormItem',
   props: {
+    for: String,
     // prop name in the form data
     prop: {
       type: String,
@@ -74,6 +78,18 @@ export default defineComponent({
 
     const isValid = ref(true);
     const inValidMessage = ref('');
+    const id = 'a-field-' + useId();
+    const labelId = id + '-label';
+    const errorId = id + '-error';
+    const labelRef = ref<HTMLLabelElement>();
+    watchPostEffect((cleanup) => {
+      const stop = connectFieldLabel(labelRef.value, id, props.for);
+      if (stop) cleanup(stop);
+    });
+    provide('anyui-field-labels', computed(() => ({
+      labelId: props.label ? labelId : undefined,
+      errorId: isValid.value ? undefined : errorId,
+    })));
 
     const setValidHandler: Handler<SetValidEventPayload> = (payload) => {
       if (!payload.field || !props.prop || payload.field !== props.prop) {
@@ -90,7 +106,7 @@ export default defineComponent({
         formItemEventEmitter.emit('clear');
         return;
       }
-      if (props.prop && payload.field !== props.prop) {
+      if (!props.prop || payload.field !== props.prop) {
         return;
       }
       formItemEventEmitter.emit('clear');
@@ -140,7 +156,11 @@ export default defineComponent({
     });
 
     return {
+      focusField: (event: MouseEvent) => focusField(event),
       labelStyle,
+      labelId,
+      errorId,
+      labelRef,
       isValid,
       inValidMessage,
     };
@@ -161,19 +181,50 @@ export default defineComponent({
     position: relative;
     &__label {
       flex-shrink: 0;
+      box-sizing: border-box;
+      padding-right: 12px;
+      font-size: var(--a-font-size, 14px);
+      font-weight: 500;
+      line-height: 20px;
+      color: var(--text);
     }
     &__content {
       flex: 1;
+      min-width: 0;
     }
   }
   &-invalid {
-    margin-top: 12px;
+    margin-top: 6px;
     display: flex;
+    &__placeholder {
+      flex-shrink: 0;
+    }
     &__msg {
-      font-size: 15px;
-      color: var(--danger);
+      font-size: var(--a-font-size-sm, 13px);
+      line-height: 18px;
+      color: var(--a-danger-text, var(--danger));
       flex: 1;
     }
+  }
+}
+
+// phone widths: a fixed label column leaves too little room for the field,
+// so labels stack above their controls
+@media (max-width: 480px) {
+  .a-form-item-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+
+    &__label {
+      // overrides the inline label width from `labelWidth`
+      width: auto !important;
+      padding-right: 0;
+    }
+  }
+
+  .a-form-item-invalid__placeholder {
+    display: none;
   }
 }
 

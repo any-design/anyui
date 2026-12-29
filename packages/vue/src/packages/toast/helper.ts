@@ -20,6 +20,7 @@ export const popupToast = ({
   placement = 'top-right',
   zIndex = 2100,
 }: ToastOptions) => {
+  if (typeof document === 'undefined') return;
   let container = containers.get(placement);
   if (!container) {
     const vm = createVNode(AToastContainer);

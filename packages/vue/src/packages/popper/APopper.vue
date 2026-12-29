@@ -1,59 +1,43 @@
 <template>
-  <span ref="trigger" class="a-popper__trigger" :class="{ 'a-popper__trigger--inset': !appendToBody }">
+  <span ref="trigger" class="a-popper__trigger" v-bind="$attrs">
     <slot></slot>
-    <teleport v-if="appendToBody && mounted" to="body">
-      <div
-        v-show="popupRendered"
-        ref="popup"
-        :class="['a-popper__popup', popupClass]"
-        :style="{ zIndex }"
-      >
-        <transition v-if="transition" :name="transition" mode="out-in">
-          <span v-show="popupShowed">
-            <slot name="popup"></slot>
-          </span>
-        </transition>
-        <template v-else>
-          <slot name="popup"></slot>
-        </template>
-      </div>
-    </teleport>
-    <template v-else-if="!appendToBody">
-      <div
-        v-show="popupRendered"
-        ref="popup"
-        :class="['a-popper__popup', popupClass]"
-        :style="{ zIndex }"
-      >
-        <transition v-if="transition" :name="transition" mode="out-in">
-          <span v-show="popupShowed">
-            <slot name="popup"></slot>
-          </span>
-        </transition>
-        <template v-else>
-          <slot name="popup"></slot>
-        </template>
-      </div>
-    </template>
   </span>
+  <teleport v-if="mounted" to="body" :disabled="!appendToBody">
+    <div
+      v-if="rendered"
+      :id="popupId"
+      ref="popup"
+      :role="kind"
+      :inert="!open"
+      :aria-hidden="open ? undefined : 'true'"
+      :class="['a-popper__popup', popupClass]"
+      :style="{ zIndex }"
+    >
+      <transition v-if="transition" :name="transition" appear @after-leave="finishLeave">
+        <div v-show="open">
+          <slot name="popup"></slot>
+        </div>
+      </transition>
+      <slot v-else name="popup"></slot>
+    </div>
+  </teleport>
 </template>
 
 <script lang="ts">
 import type { Placement } from '@popperjs/core';
-import type { Handler } from 'mitt';
 import type { PropType } from 'vue';
-import { defineComponent, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { defineComponent, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
-import bus from './bus';
-import { createPopperInstance } from './popper';
+import { createPopperController } from '../../../../svelte/src/internal/popper.js';
 import type { APopperTriggerType } from './types';
-
-import { getStyleNumVarInCSS } from '@/utils';
-import { attachClickOutsideListener } from '@/utils/clickOutside';
 
 export default defineComponent({
   name: 'APopper',
+  inheritAttrs: false,
   props: {
+    kind: String as PropType<'tooltip' | 'menu'>,
+    disabled: Boolean,
+    openDelay: Number,
     // the hide delay in milliseconds
     hideDelay: {
       type: Number,
@@ -105,292 +89,125 @@ export default defineComponent({
   },
   emits: ['popupStatusChanged'],
   setup(props, { expose, emit }) {
-    const popupShowed = ref(false);
-    const popupRendered = ref(false);
-    const trigger = ref(null);
-    const popup = ref(null);
+    const trigger = ref<HTMLElement>();
+    const popup = ref<HTMLElement>();
+    const popupId = 'a-popper-' + useId();
     const mounted = ref(false);
-
-    const popperId = useId();
-
-    const sideEffectCleaners: (() => void)[] = [];
-    const eventEffectCleaners: (() => void)[] = [];
-
-    let hideTimeout: ReturnType<typeof window.setTimeout>;
-    let renderTimeout: ReturnType<typeof window.setTimeout>;
-
-    let triggerEl: HTMLElement;
-    let popupEl: HTMLElement;
-    let popperIns: ReturnType<typeof createPopperInstance>;
-
-    const mutexHandler: Handler<{ group: string; popperId: string }> = (payload) => {
-      const { group, popperId: instanceId } = payload;
-      if (group !== props.group || popperId === instanceId) {
-        return;
-      }
-      hide();
-    };
-
-    let groupListenerCleaner = () => {
-      bus.off('show', mutexHandler);
-    };
-    let groupListenerAttached = false;
-
-    watch(
-      () => props.group,
-      (newVal) => {
-        if (newVal) {
-          if (groupListenerAttached) {
-            return;
-          }
-          bus.on('show', mutexHandler);
-          sideEffectCleaners.push(groupListenerCleaner);
-          groupListenerAttached = true;
-        } else {
-          bus.off('show', mutexHandler);
-          groupListenerAttached = false;
-          const idx = sideEffectCleaners.indexOf(groupListenerCleaner);
-          if (idx >= 0) {
-            sideEffectCleaners.splice(idx, 1);
-          }
-        }
-      },
-      { immediate: true },
-    );
-
-    watch(popupShowed, (newVal) => {
-      // will be emitted when the popup visibility state changed
-      emit('popupStatusChanged', popupShowed.value);
-      if (props.group && newVal) {
-        bus.emit('show', {
-          group: props.group,
-          popperId,
-        });
-      }
+    const rendered = ref(false);
+    const open = ref(false);
+    const controller = createPopperController(() => props, (visible) => {
+      if (visible || !props.transition || !popup.value) rendered.value = visible;
+      open.value = visible;
+      emit('popupStatusChanged', visible);
     });
-
-    const show = () => {
-      if (popupShowed.value || !popperIns) {
-        return;
-      }
-      if (hideTimeout) {
-        clearTimeout(hideTimeout);
-      }
-      if (renderTimeout) {
-        clearTimeout(renderTimeout);
-      }
-      popupRendered.value = true;
-      // Wait a frame so the now-displayed popup has a real layout for popperjs
-      // to measure — without this, update() runs on a 0-size element and the
-      // popup flashes at the wrong position before being re-positioned.
-      window.requestAnimationFrame(() => {
-        popperIns.update();
-        popupShowed.value = true;
-      });
+    const finishLeave = () => {
+      if (!open.value) rendered.value = false;
     };
-
-    const hide = () => {
-      if (!popupShowed.value || !popperIns) {
-        return;
-      }
-      if (hideTimeout) {
-        clearTimeout(hideTimeout);
-      }
-      if (renderTimeout) {
-        clearTimeout(renderTimeout);
-      }
-      popupShowed.value = false;
-      const animationDurationQuick = getStyleNumVarInCSS('animation-duration-quick') || 100;
-      renderTimeout = setTimeout(() => {
-        popupRendered.value = false;
-      }, animationDurationQuick);
-      // do event effect clean
-      eventEffectCleaners.forEach((f) => f());
+    const api = {
+      show: controller.show,
+      hide: controller.hide,
+      getTriggerEl: () => trigger.value,
+      getPopupEl: () => popup.value,
     };
+    expose(api);
 
-    const getTriggerEl = () => triggerEl;
-
-    const getPopupEl = () => popupEl;
-
-    expose({ show, hide, getTriggerEl, getPopupEl });
-
-    onBeforeUnmount(() => {
-      sideEffectCleaners.forEach((f) => f());
-    });
-
-    onMounted(async () => {
+    let unbind: (() => void) | undefined;
+    onMounted(() => {
       mounted.value = true;
-      await nextTick();
-
-      if (!trigger.value || !popup.value) {
-        return;
-      }
-
-      triggerEl = trigger.value as HTMLElement;
-      popupEl = popup.value as HTMLElement;
-
-      // create popper instance
-      popperIns = createPopperInstance({
-        trigger: triggerEl,
-        popup: popupEl,
-        placement: props.placement as Placement,
-        offset: props.offset,
-      });
-
-      sideEffectCleaners.push(() => {
-        popperIns?.destroy();
-      });
-
-      if (props.triggerType === 'hover') {
-        const elements = [triggerEl];
-        const showEvents = ['mouseenter', 'focus'];
-        const hideEvents = ['mouseleave', 'blur'];
-
-        if (props.appendToBody) {
-          elements.push(popupEl);
-        }
-
-        // wrap methods
-
-        const enterShow = () => {
-          if (hideTimeout) {
-            clearTimeout(hideTimeout);
-          }
-          if (renderTimeout) {
-            clearTimeout(renderTimeout);
-          }
-          popupRendered.value = true;
-          // defer the popperjs update + show to the next frame so the popup has
-          // been laid out and popperjs can measure it (see `show()`).
-          window.requestAnimationFrame(() => {
-            popperIns.update();
-            popupShowed.value = true;
-          });
-          getCurrentInstance()?.proxy?.$forceUpdate();
-        };
-
-        const delayHide = () => {
-          if (hideTimeout) {
-            clearTimeout(hideTimeout);
-          }
-          hideTimeout = setTimeout(() => {
-            popupShowed.value = false;
-            const animationDurationQuick = getStyleNumVarInCSS('animation-duration-quick') || 100;
-            renderTimeout = setTimeout(() => {
-              popupRendered.value = false;
-            }, animationDurationQuick);
-          }, props.hideDelay);
-        };
-
-        showEvents.forEach((eventName) => {
-          elements.forEach((el) => {
-            el.addEventListener(eventName, enterShow);
-            sideEffectCleaners.push(() => {
-              el?.removeEventListener(eventName, enterShow);
-            });
-          });
-        });
-
-        hideEvents.forEach((eventName) => {
-          elements.forEach((el) => {
-            el.addEventListener(eventName, delayHide);
-            sideEffectCleaners.push(() => {
-              el?.removeEventListener(eventName, delayHide);
-            });
-          });
-        });
-      }
-
-      let clickOutsideCleaner: (() => void) | undefined;
-
-      function removeClickOutside() {
-        popupEl?.removeEventListener('clickOutside', hidePopupByClick);
-        clickOutsideCleaner?.();
-        clickOutsideCleaner = undefined;
-      }
-
-      function hidePopupByClick() {
-        if (renderTimeout) {
-          clearTimeout(renderTimeout);
-        }
-        popupShowed.value = false;
-        const animationDurationQuick = getStyleNumVarInCSS('animation-duration-quick') || 100;
-        renderTimeout = setTimeout(() => {
-          popupRendered.value = false;
-        }, animationDurationQuick);
-        removeClickOutside();
-      }
-
-      if (['click', 'contextmenu'].includes(props.triggerType)) {
-        const handleTriggerClick = (e: Event) => {
-          e.stopPropagation();
-          e.preventDefault();
-
-          if (!popupShowed.value) {
-            if (renderTimeout) {
-              clearTimeout(renderTimeout);
-            }
-            popupRendered.value = true;
-            // defer update + show one frame so popperjs measures a laid-out
-            // popup (see `show()`).
-            window.requestAnimationFrame(() => {
-              popperIns.update();
-              popupShowed.value = true;
-              if (props.closeWhenClickOutside) {
-                removeClickOutside();
-                clickOutsideCleaner = attachClickOutsideListener([popupEl, triggerEl], ['click', 'contextmenu']);
-                popupEl.addEventListener('clickOutside', hidePopupByClick);
-              }
-            });
-          } else {
-            hidePopupByClick();
-          }
-        };
-        triggerEl.addEventListener(props.triggerType, handleTriggerClick);
-        if (!props.appendToBody) {
-          popupEl.addEventListener('click', (e) => {
-            e.stopPropagation();
-          });
-        }
-        // add cleaners
-        sideEffectCleaners.push(() => {
-          triggerEl?.removeEventListener(props.triggerType, handleTriggerClick);
-          removeClickOutside();
-        });
-        eventEffectCleaners.push(removeClickOutside);
-      }
+      if (trigger.value) unbind = controller.bind(trigger.value, popupId);
     });
-
-    return {
-      popupShowed,
-      popupRendered,
-      mounted,
-      trigger,
-      popup,
-      show,
-      hide,
-      getTriggerEl,
-      getPopupEl,
-    };
+    onBeforeUnmount(() => unbind?.());
+    watch([() => props.triggerType, () => props.disabled, () => props.kind], () => {
+      controller.hide();
+      controller.describeTrigger();
+    });
+    watch(
+      [popup, () => props.placement, () => props.offset, () => props.appendToBody],
+      ([element, placement, offset, fixed], _, cleanup) => {
+        if (!element) return;
+        const stop = controller.position(element, placement, offset, fixed);
+        if (stop) cleanup(stop);
+      },
+      { flush: 'post' },
+    );
+    return { ...api, mounted, rendered, open, trigger, popup, popupId, finishLeave };
   },
 });
 </script>
 
 <style lang="scss">
 .a-popper__trigger {
+  display: inline-flex;
   height: max-content;
-  // when the popup is rendered inline (not portalled to body), the trigger
-  // must be the positioning context for the absolutely-placed popup.
-  &--inset {
-    position: relative;
+  max-width: 100%;
+  align-items: center;
+  &[role='button'] {
+    min-width: min(24px, 100%);
+    min-height: 24px;
+    justify-content: center;
+    cursor: pointer;
+    @media (pointer: coarse) {
+      min-width: min(var(--a-control-height-lg, 48px), 100%);
+      min-height: var(--a-control-height-lg, 48px);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: var(--a-radius-sm, 10px);
   }
 }
 
 .a-popper__popup {
-  // popperjs sets position/top/left/transform inline; this just ensures the
-  // popup reads as a floating surface and never contributes to the trigger's
-  // inline flow while it is being positioned.
   display: block;
+  position: absolute;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   box-sizing: border-box;
+
+  &[role='menu'] {
+    .a-dropdown-menu, .a-popup-menu {
+      box-sizing: border-box;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      max-height: calc(100dvh - 16px);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    @media (pointer: coarse) {
+      .a-dropdown-menu__item, .a-popup-menu__item {
+        padding-block: 14px;
+      }
+    }
+    [role='menuitem']:focus-visible {
+      background: var(--a-item-hover-bg, var(--bg-hover));
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.a-trans-popmenu-enter-active {
+  transition:
+    opacity var(--anim-duration-quick, 100ms) ease-out,
+    transform var(--anim-duration, 200ms) var(--a-ease-spring, ease-out),
+    max-height var(--anim-duration-quick, 100ms) ease-out;
+}
+.a-trans-popmenu-leave-active {
+  transition:
+    opacity var(--anim-duration-quick, 100ms) ease-out,
+    transform var(--anim-duration-quick, 100ms) ease-out,
+    max-height var(--anim-duration-quick, 100ms) ease-out;
+}
+.a-trans-popmenu-enter-to {
+  opacity: 1;
+  transform: translateY(0px) scale(1);
+  max-height: max-content;
+}
+.a-trans-popmenu-enter-from,
+.a-trans-popmenu-leave-to {
+  opacity: 0.4;
+  transform: translateY(-12px) scale(0.96);
+  max-height: 0;
 }
 </style>

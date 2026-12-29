@@ -6,6 +6,10 @@
         ref="wrapper"
         :class="['a-drawer', `a-drawer--${position}`, drawerClass]"
         role="dialog"
+        aria-label="Drawer"
+        :aria-modal="withMask || undefined"
+        tabindex="-1"
+        v-bind="$attrs"
         @click.stop
       >
         <div
@@ -41,11 +45,14 @@
 import type { PropType, CSSProperties } from 'vue';
 import { defineComponent, ref, computed, watch, onMounted } from 'vue';
 
-import { SCROLL_LOCK_PROPS, useScrollLock } from '../hooks/useScrollLock';
+import { SCROLL_LOCK_PROPS } from '../hooks/useScrollLock';
+import { attachOverlay } from '../../../../svelte/src/internal/overlay.js';
 
 import type { DrawerPosition } from './types';
 
 export default defineComponent({
+  name: 'ADrawer',
+  inheritAttrs: false,
   props: {
     // the class will be applied to the drawer.
     drawerClass: {
@@ -104,21 +111,6 @@ export default defineComponent({
     transitionName: {
       type: String,
     },
-    /**
-     * The content of SCROLL_LOCK_PROPS:
-     *
-     * if true, the lockTarget cannot be scrolled when the drawer is opening.
-     * lockScroll: {
-     *   type: Boolean,
-     *   default: true,
-     * },
-     *
-     * The element which will be locked.
-     * lockTarget: {
-     *   type: String,
-     *   default: 'document.body',
-     * },
-     */
     ...SCROLL_LOCK_PROPS,
   },
   emits: ['update:modelValue'],
@@ -158,35 +150,22 @@ export default defineComponent({
       return props.transitionName;
     });
 
-    const scrollLockTarget = computed(
-      () => (document.querySelector(props.lockTarget) as HTMLElement) || document.body,
-    );
-
-    watch(
-      () => props.modelValue,
-      () => {
-        visible.value = props.modelValue;
-        if (visible.value) {
-          props.lockScroll && useScrollLock(scrollLockTarget.value);
-        } else {
-          useScrollLock(scrollLockTarget.value, false);
-        }
-      },
-    );
-
     const onMaskClicked = () => {
-      useScrollLock(scrollLockTarget.value, false);
+      if (!visible.value) return;
       visible.value = false;
-      // will be emitted when the visibility value changed.
       emit('update:modelValue', false);
     };
-
+    watch(() => props.modelValue, (next) => { visible.value = next; });
+    watch(
+      [wrapper, visible, () => props.withMask, () => props.zIndex, () => props.lockScroll, () => props.lockTarget],
+      ([node, active, modal, order, lock, target], _, cleanup) => {
+        if (node && active) cleanup(attachOverlay(node, { modal, order, lock, target, close: onMaskClicked }));
+      },
+      { flush: 'post' },
+    );
     onMounted(() => {
       mounted.value = true;
       visible.value = props.modelValue;
-      if (visible.value && props.lockScroll) {
-        useScrollLock(scrollLockTarget.value);
-      }
     });
 
     return {
@@ -261,6 +240,7 @@ export default defineComponent({
   &__mask--outside {
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     position: fixed;
   }
   &__body {
@@ -270,10 +250,12 @@ export default defineComponent({
     // with `bodyClass` or your own padding if you need edge-to-edge content.
     padding: 20px 22px;
     background-color: var(--a-surface, var(--bg));
+    background-image: var(--a-surface-sheen, none);
     -webkit-backdrop-filter: var(--a-surface-backdrop, none);
     backdrop-filter: var(--a-surface-backdrop, none);
     overflow-y: auto;
     overscroll-behavior: contain;
+    max-width: 100%;
   }
   &__body--outside {
     position: fixed;
@@ -294,6 +276,7 @@ export default defineComponent({
   }
   .a-drawer__body--outside {
     height: 100vh;
+    height: 100dvh;
   }
 }
 .a-drawer--right {
@@ -311,6 +294,7 @@ export default defineComponent({
   }
   .a-drawer__body--outside {
     height: 100vh;
+    height: 100dvh;
   }
 }
 </style>

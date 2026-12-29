@@ -110,7 +110,7 @@ export default defineComponent({
   user-select: none;
   white-space: nowrap;
   color: var(--text-secondary, var(--text));
-  font-size: 14px;
+  font-size: var(--a-font-size, 14px);
   font-weight: 600;
   letter-spacing: 0.05rem;
   position: relative;
@@ -135,12 +135,12 @@ export default defineComponent({
     transition: color var(--anim-duration, 200ms) ease;
   }
 
-  &:hover:not(.a-tab--disabled) {
-    color: var(--primary);
+  &:hover:not(.a-tab--disabled, .a-tab--active) {
+    color: var(--a-primary-text, var(--primary));
     // a tiny upward nudge — the signature anyui control hover
     transform: translateY(-1px);
     .a-tab__icon {
-      color: var(--primary);
+      color: var(--a-primary-text, var(--primary));
     }
   }
   &:active:not(.a-tab--disabled) {
@@ -148,16 +148,25 @@ export default defineComponent({
     transform: translateY(0) scale(0.97);
   }
 
-  // default variant: the active tab reads as clearly primary — primary color +
-  // a bolder weight so it stands out from the muted inactive tabs even before
-  // any surrounding content is registered.
-  .a-tabs--default &,
-  .a-tabs--line & {
+  // Give the selected tab a shape cue without changing the label width.
+  .a-tabs--default > .a-tabs__bar &,
+  .a-tabs--line > .a-tabs__bar & {
     &--active {
-      color: var(--primary);
-      font-weight: 700;
+      color: var(--a-primary-text, var(--primary));
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        bottom: 1px;
+        width: min(45%, 28px);
+        margin-inline: auto;
+        border-bottom: 3px solid currentColor;
+        border-radius: var(--a-radius-full, 999px);
+      }
+
       .a-tab__icon {
-        color: var(--primary);
+        color: var(--a-primary-text, var(--primary));
       }
     }
   }
@@ -171,38 +180,40 @@ export default defineComponent({
   }
 }
 
-.a-tabs--small .a-tab {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-.a-tabs--large .a-tab {
-  height: 48px;
-  padding: 0 22px;
-  font-size: 16px;
+.a-tabs--bottom > .a-tabs__bar .a-tab--active::after {
+  top: 1px;
+  bottom: auto;
 }
 
-// card variant: tabs are rounded pills inside a soft tray. The active tab owns
-// its filled state so the selected label stays readable even before the
-// indicator has measured.
-.a-tabs--card {
+.a-tabs--small > .a-tabs__bar .a-tab {
+  height: 32px;
+  padding: 0 12px;
+  font-size: var(--a-font-size-sm, 13px);
+}
+.a-tabs--large > .a-tabs__bar .a-tab {
+  height: 48px;
+  padding: 0 22px;
+  font-size: var(--a-font-size-lg, 16px);
+}
+
+// Scope the tray treatment to its own tab bar so nested tabs keep their style.
+.a-tabs--card > .a-tabs__bar {
   .a-tab {
     border-radius: var(--a-radius, 14px);
-    color: var(--text-secondary, var(--text));
     transition:
       transform var(--anim-duration-quick, 120ms) var(--a-ease-spring, ease),
       background-color var(--anim-duration-quick, 120ms) ease,
       color var(--anim-duration, 200ms) ease,
       box-shadow var(--anim-duration-quick, 120ms) ease;
 
-    &:hover:not(.a-tab--disabled):not(.a-tab--active) {
+    &:hover:not(.a-tab--disabled, .a-tab--active) {
       background-color: var(--primary-12, color-mix(in srgb, var(--primary) 12%, transparent));
-      color: var(--primary);
+      color: var(--a-primary-text, var(--primary));
       transform: translateY(-1px);
     }
 
     &--active {
-      background: linear-gradient(180deg, var(--primary-l-6, var(--primary)) 0%, var(--primary-d-4, var(--primary)) 100%);
+      background: linear-gradient(180deg, var(--a-primary-fill, var(--primary)), color-mix(in srgb, var(--a-primary-fill, var(--primary)) 85%, #001220));
       color: var(--text-btn, #fff);
       box-shadow:
         var(--a-surface-highlight, 0 0 #0000),
@@ -213,8 +224,17 @@ export default defineComponent({
         color: var(--text-btn, #fff);
       }
 
+      &:focus-visible {
+        outline-color: currentColor;
+      }
+
+      @media (forced-colors: active) {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+
       &:hover {
-        background: linear-gradient(180deg, var(--primary) 0%, var(--primary-85, var(--primary)) 100%);
+        background: linear-gradient(180deg, var(--a-primary-fill, var(--primary)), color-mix(in srgb, var(--a-primary-fill, var(--primary)) 78%, #001220));
         box-shadow:
           var(--a-surface-highlight, 0 0 #0000),
           0 8px 22px -6px color-mix(in srgb, var(--primary) 62%, transparent),
@@ -223,7 +243,7 @@ export default defineComponent({
       }
 
       &:active {
-        background: var(--primary-75, var(--primary));
+        background: var(--a-primary-fill, var(--primary));
         box-shadow:
           var(--a-surface-highlight, 0 0 #0000),
           0 4px 12px -4px color-mix(in srgb, var(--primary) 48%, transparent);
@@ -233,29 +253,34 @@ export default defineComponent({
   }
 }
 
-.a-tabs--card.a-tabs--small .a-tab {
+.a-tabs--card.a-tabs--small > .a-tabs__bar .a-tab {
   border-radius: var(--a-radius-sm, 10px);
 }
-.a-tabs--card.a-tabs--large .a-tab {
+.a-tabs--card.a-tabs--large > .a-tabs__bar .a-tab {
   border-radius: var(--a-radius-lg, 18px);
 }
 
 .a-tab:focus-visible {
   border-radius: var(--a-radius-sm, 10px);
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--a-primary-text, var(--primary));
   outline-offset: -3px;
   box-shadow: var(--a-focus-ring, 0 0 0 3px var(--primary-18));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .a-tab.a-tab,
+  .a-tabs > .a-tabs__bar .a-tab,
   .a-tab__icon,
   .a-tab__label {
     transition: none;
   }
-  .a-tab.a-tab:hover,
-  .a-tab.a-tab:active {
-    transform: none;
+  .a-tabs > .a-tabs__bar .a-tab:is(:hover, :active) {
+    transform: none !important;
+  }
+}
+@container (max-width: 420px) {
+  .a-tab {
+    padding-inline: 8px;
+    letter-spacing: 0.01em;
   }
 }
 </style>

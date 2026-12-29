@@ -15,21 +15,21 @@ import { onMounted, onBeforeUnmount, ref, inject } from 'vue';
 import type { VirtualListItem } from './types';
 
 const props = defineProps<{
-  item: VirtualListItem<T>;
+  item?: VirtualListItem<T>;
 }>();
 
 const emit = defineEmits(['initHeight']);
 
-const itemRef = ref();
-const observer = inject<ResizeObserver>('getResizeObserver');
+const itemRef = ref<HTMLElement>();
+const observer = inject<ResizeObserver | null>('getResizeObserver', null);
 
 onMounted(() => {
   if (!itemRef.value) {
     throw new Error('Cannot get the reference of virtual list item.');
   }
-  // will be emitted when the item was first rendered to correct its height in the list.
+  if (!props.item) return;
   emit('initHeight', {
-    itemId: props.item?.id,
+    itemId: props.item.id,
     height: itemRef.value.clientHeight,
   });
   observer?.observe(itemRef.value);

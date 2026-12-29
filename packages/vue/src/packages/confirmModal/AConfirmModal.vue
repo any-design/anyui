@@ -136,7 +136,7 @@ export default defineComponent({
 
 <style lang="scss">
 .a-confirm-modal__content {
-  font-size: 14.5px;
+  font-size: var(--a-font-size, 14px);
   line-height: 1.6;
   color: var(--text-80, var(--text));
   word-break: break-word;

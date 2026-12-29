@@ -1,8 +1,8 @@
 <template>
-  <div class="a-checkbox-group">
+  <div class="a-checkbox-group" role="group" v-bind="controlAttrs()" @focusout="notifyBlur">
     <a-checkbox
       v-for="(item, index) in normalizedItems"
-      :key="String(item.value)"
+      :key="item.value"
       :model-value="selectedValues.has(item.value)"
       :label="item.label"
       :style="index !== normalizedItems.length - 1 ? checkboxItemStyles : undefined"
@@ -12,8 +12,9 @@
 </template>
 
 <script lang="ts">
+import { useControlField } from '../formItem/useFieldEvents';
 import type { PropType } from 'vue';
-import { computed, defineComponent, ref, watch } from 'vue';
+import { computed, defineComponent, provide, ref, watch } from 'vue';
 
 import ACheckbox from '../checkbox';
 
@@ -45,7 +46,12 @@ export default defineComponent({
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
+    provide('anyui-checkbox-in-group', true);
     const selectedValues = ref<Set<string | number>>(new Set());
+    const control = useControlField(() => {
+      selectedValues.value = new Set();
+      emit('update:modelValue', []);
+    });
 
     const normalizeLabel = (label: unknown, fallback: string | number) => {
       if (typeof label === 'string' || typeof label === 'number') {
@@ -93,6 +99,7 @@ export default defineComponent({
         'update:modelValue',
         normalizedItems.value.filter((item) => next.has(item.value)).map((item) => item.value),
       );
+      control.notifyChange();
     };
 
     const checkboxItemStyles = computed(() => {
@@ -110,10 +117,11 @@ export default defineComponent({
         const validValues = new Set(normalizedItems.value.map((item) => item.value));
         selectedValues.value = new Set((props.modelValue ?? []).filter((value) => validValues.has(value)));
       },
-      { immediate: true },
+      { immediate: true, deep: 1 },
     );
 
     return {
+      ...control,
       selectedValues,
       normalizedItems,
       checkboxItemStyles,

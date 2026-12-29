@@ -21,6 +21,7 @@ export const popupMessage = ({
   leaveAnim = true,
   round = false,
 }: MessageOptions) => {
+  if (typeof document === 'undefined') return;
   if (!messageContainer) {
     const vm = createVNode(AMessageContainer, {
       zIndex,
@@ -43,7 +44,7 @@ export const popupMessage = ({
       const mountNode = current?.mountNode;
       if (mountNode) {
         render(null, mountNode);
-        document.body.removeChild(mountNode);
+        mountNode.remove();
       }
       messageContainer = null;
       emitter.off('cleared', clearMessageContainer);

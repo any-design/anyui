@@ -116,8 +116,6 @@ export default defineComponent({
   padding: 12px 16px;
   border-radius: var(--a-radius, 14px);
   border: 1px solid transparent;
-  -webkit-backdrop-filter: var(--a-surface-backdrop, none);
-  backdrop-filter: var(--a-surface-backdrop, none);
   box-shadow: var(--a-surface-highlight, 0 0 #0000);
 
   &__icon {
@@ -137,19 +135,21 @@ export default defineComponent({
   &__main {
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__title {
-    font-size: 14.5px;
-    font-weight: 700;
+    font-size: var(--a-font-size, 14px);
+    font-weight: 600;
     line-height: 22px;
     letter-spacing: 0.02rem;
   }
 
   &__content {
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     line-height: 22px;
     color: var(--text-80, var(--text));
+    font-weight: 500;
   }
 
   &__title + &__content {
@@ -193,11 +193,12 @@ export default defineComponent({
 @mixin colored-alert($type) {
   .a-alert--#{$type} {
     background: color-mix(in srgb, var(--#{$type}) 12%, var(--a-alert-surface, var(--bg-bright)));
+    background-image: var(--a-control-sheen, none);
     border-color: color-mix(in srgb, var(--#{$type}) 25%, transparent);
 
     .a-alert__icon,
     .a-alert__title {
-      color: var(--#{$type});
+      color: var(--a-#{$type}-text, var(--#{$type}));
     }
   }
 }

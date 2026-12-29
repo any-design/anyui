@@ -1,15 +1,17 @@
 <template>
   <div
+    :style="$attrs.style as StyleValue"
     ref="wrapperRef"
-    :class="{
+    :class="[$attrs.class, {
       'a-textarea': true,
       'a-textarea--resizable': showResizeCorner,
       'a-textarea--not-resizable': disableResizeCorner,
       'a-textarea--borderless': borderless,
-    }"
+    }]"
   >
     <slot name="before"></slot>
     <textarea
+      v-bind="fieldAttrs()"
       ref="innerRef"
       class="a-textarea__inner"
       :value="storedValue"
@@ -32,10 +34,10 @@
 </template>
 
 <script lang="ts">
+import { useFieldAttrs } from '../formItem/useFieldEvents';
 import type { PropType, StyleValue } from 'vue';
 import {
   defineComponent,
-  onBeforeMount,
   onMounted,
   ref,
   computed,
@@ -53,6 +55,7 @@ import type { Booleanish } from '@/utils/types';
 const INNER_PADDING_HEIGHT = 8;
 
 export default defineComponent({
+  inheritAttrs: false,
   name: 'ATextarea',
   props: {
     minRows: {
@@ -122,7 +125,7 @@ export default defineComponent({
   },
   emits: ['update:modelValue', 'submit', 'change', 'blur', 'input'],
   setup(props, { emit }) {
-    const storedValue = ref('');
+    const storedValue = ref(props.modelValue ?? '');
 
     const elementFontSize = ref(0);
     const wrapperRef = ref<HTMLDivElement | undefined>();
@@ -202,7 +205,8 @@ export default defineComponent({
       formItemEventEmitter?.emit('blur');
     };
 
-    const handleEnterDown = () => {
+    const handleEnterDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       emit('submit', storedValue.value);
     };
 
@@ -286,10 +290,6 @@ export default defineComponent({
       innerRef.value && styleObserver.observe(innerRef.value, observerConfig);
     };
 
-    onBeforeMount(() => {
-      storedValue.value = props.modelValue;
-    });
-
     onMounted(() => {
       // init font size
       initElementFontSize();
@@ -305,6 +305,7 @@ export default defineComponent({
     });
 
     return {
+      fieldAttrs: useFieldAttrs(),
       storedValue,
       innerStyles,
       wrapperRef,
@@ -328,12 +329,14 @@ export default defineComponent({
     width: 100%;
     resize: none;
     box-sizing: border-box;
-    padding: 8px 12px;
+    padding: 8px 14px;
     border: 1px solid var(--border);
-    border-radius: var(--a-radius-sm, 10px);
+    border-radius: var(--a-control-radius, 14px);
     background: var(--a-surface-input, var(--bg-light));
+    background-image: var(--a-control-sheen, none);
     color: var(--text);
-    text-shadow: 1px 1px 2px var(--shadow-2);
+    font-size: var(--a-font-size, 14px);
+    font-weight: 500;
     transition:
       border-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out),
       box-shadow var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out);
@@ -355,12 +358,26 @@ export default defineComponent({
       1px 4px 12px var(--primary-18);
   }
 
+  &__inner:read-only:not(:disabled) {
+    background: var(--bg-readonly);
+  }
+
+  &__inner:disabled {
+    color: var(--text-disabled);
+    background: var(--bg-disabled);
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
   &__inner:focus::-webkit-scrollbar-thumb {
     background-color: var(--primary-80);
   }
 
   &__inner::placeholder {
-    color: var(--placeholder);
+    color: var(--text-placeholder);
+    opacity: 1;
   }
 
   // scroll bar defs — keep in sync with the shared `.a-scrollbar-styled`
@@ -378,7 +395,7 @@ export default defineComponent({
   &__inner::-webkit-scrollbar-thumb {
     border-radius: var(--a-radius-full, 999px);
     background-color: var(--scrollbar, var(--border));
-    transition: background-color 100ms ease-out;
+    transition: background-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out);
   }
 
   &__inner::-webkit-scrollbar-thumb:hover {

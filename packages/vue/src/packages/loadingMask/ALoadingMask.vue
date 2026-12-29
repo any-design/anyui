@@ -82,6 +82,7 @@ export default defineComponent({
 }
 
 .a-loading-mask-wrapper {
+  max-width: 100%;
   position: relative;
   border-radius: inherit;
 }
@@ -99,9 +100,15 @@ export default defineComponent({
   justify-content: center;
   gap: 10px;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 
   &--fullscreen {
     position: fixed;
@@ -113,7 +120,7 @@ export default defineComponent({
   }
 
   &__text {
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     font-weight: 600;
     letter-spacing: 0.02rem;
     color: var(--text-secondary);

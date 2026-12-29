@@ -1,6 +1,7 @@
 <template>
   <a-popper
     ref="popper"
+    kind="menu"
     :placement="placement"
     :offset="offset"
     :hideDelay="hideDelay"
@@ -18,6 +19,8 @@
           v-for="item in items"
           :key="getItemKey(item)"
           class="a-popup-menu__item"
+          role="menuitem"
+          tabindex="-1"
           @click="handleItemClick(getItemKey(item))"
         >
           <span>{{ getItemName(item) }}</span>
@@ -147,6 +150,7 @@ export default defineComponent({
 .a-popup-menu {
   border-radius: var(--a-radius, 14px);
   background: var(--a-surface, var(--bg-semi-light));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   border: 1px solid var(--a-surface-border-color, transparent);
@@ -158,12 +162,17 @@ export default defineComponent({
   overflow: hidden;
 
   &__item {
-    padding: 8px 14px;
-    line-height: 24px;
-    font-size: 15px;
+    // shared floating-menu row: 36px tall
+    padding: 8px 12px;
+    line-height: 20px;
+    font-size: var(--a-font-size, 14px);
     user-select: none;
     border-radius: var(--a-radius-sm, 10px);
     transition: background-color var(--anim-duration-quick, 120ms) ease;
+  }
+
+  &__item + &__item {
+    margin-top: 2px;
   }
 
   &__item:hover {
@@ -175,29 +184,5 @@ export default defineComponent({
   &__item:active {
     transform: scale(0.98);
   }
-}
-
-.a-trans-popmenu-enter-active {
-  transition:
-    opacity var(--anim-duration-quick, 100ms) ease-out,
-    transform var(--anim-duration, 200ms) var(--a-ease-spring, ease-out),
-    max-height var(--anim-duration-quick, 100ms) ease-out;
-}
-.a-trans-popmenu-leave-active {
-  transition:
-    opacity var(--anim-duration-quick, 100ms) ease-out,
-    transform var(--anim-duration-quick, 100ms) ease-out,
-    max-height var(--anim-duration-quick, 100ms) ease-out;
-}
-.a-trans-popmenu-enter-to {
-  opacity: 1;
-  transform: translateY(0px) scale(1);
-  max-height: max-content;
-}
-.a-trans-popmenu-enter-from,
-.a-trans-popmenu-leave-to {
-  opacity: 0.4;
-  transform: translateY(-12px) scale(0.96);
-  max-height: 0;
 }
 </style>

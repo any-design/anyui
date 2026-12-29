@@ -141,6 +141,7 @@ export default defineComponent({
     gap: 0;
     border-bottom: none;
     overflow-x: auto;
+    container-type: inline-size;
     scrollbar-width: none;
     &::-webkit-scrollbar {
       display: none;
@@ -155,7 +156,7 @@ export default defineComponent({
 .a-tabs--bottom {
   display: flex;
   flex-direction: column-reverse;
-  .a-tabs__bar {
+  > .a-tabs__bar {
     border-bottom: none;
     border-top: none;
   }
@@ -165,7 +166,7 @@ export default defineComponent({
 // of a flat row with a flat fill on the active tab. Matches the segmented
 // control (RadioButtonGroup) cute look: rounded tray + filled active pill.
 .a-tabs--card {
-  .a-tabs__bar {
+  > .a-tabs__bar {
     border-bottom: none;
     border-top: none;
     gap: 6px;

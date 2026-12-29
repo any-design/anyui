@@ -1,7 +1,17 @@
 <template>
   <teleport v-if="mounted" :disabled="!appendToBody" to="body">
     <transition name="a-popup">
-      <div v-if="visible" class="a-popup" :style="wrapperStyles" role="dialog" aria-modal="true">
+      <div
+        v-if="visible"
+        ref="wrapper"
+        class="a-popup"
+        :style="wrapperStyles"
+        role="dialog"
+        tabindex="-1"
+        aria-label="Popup"
+        :aria-modal="showMask || undefined"
+        v-bind="$attrs"
+      >
         <div v-if="showMask" class="a-popup__mask" @click="onMaskClicked"></div>
         <div class="a-popup__panel" :style="panelStyles" @click.stop>
           <slot></slot>
@@ -13,30 +23,14 @@
 
 <script lang="ts">
 import type { CSSProperties } from 'vue';
-import { computed, defineComponent, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineComponent, onMounted, ref, watch } from 'vue';
 
-import { useScrollLock } from '../hooks/useScrollLock';
-
-// simple shared refcount so stacked popups don't unlock each other
-let scrollLockCount = 0;
-
-const lockBodyScroll = () => {
-  scrollLockCount += 1;
-  if (scrollLockCount === 1) {
-    useScrollLock(document.body, true);
-  }
-};
-
-const unlockBodyScroll = () => {
-  scrollLockCount = Math.max(0, scrollLockCount - 1);
-  if (scrollLockCount === 0) {
-    useScrollLock(document.body, false);
-  }
-};
+import { attachOverlay } from '../../../../svelte/src/internal/overlay.js';
 
 // A low-level centered overlay primitive, used by ADialog and friends.
 export default defineComponent({
   name: 'APopup',
+  inheritAttrs: false,
   props: {
     // the visibility value which will be bound to the component.
     modelValue: {
@@ -71,11 +65,9 @@ export default defineComponent({
   },
   emits: ['update:modelValue', 'open', 'close'],
   setup(props, { emit }) {
-    const visible = ref(false);
+    const visible = ref(props.modelValue);
     const mounted = ref(false);
-    // tracks whether this instance currently holds a body scroll lock
-    let holdingLock = false;
-
+    const wrapper = ref<HTMLElement>();
     const wrapperStyles = computed<CSSProperties>(() => ({
       zIndex: props.zIndex,
     }));
@@ -90,22 +82,11 @@ export default defineComponent({
       return {};
     });
 
-    const applyScrollLock = (locked: boolean) => {
-      if (locked && !holdingLock) {
-        holdingLock = true;
-        lockBodyScroll();
-      } else if (!locked && holdingLock) {
-        holdingLock = false;
-        unlockBodyScroll();
-      }
-    };
-
     const doClose = () => {
       if (!visible.value) {
         return;
       }
       visible.value = false;
-      applyScrollLock(false);
       emit('update:modelValue', false);
       emit('close');
     };
@@ -117,44 +98,23 @@ export default defineComponent({
       doClose();
     };
 
-    const onKeydown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !visible.value || !props.maskClosable) {
-        return;
-      }
-      doClose();
-    };
-
+    watch(() => props.modelValue, (next) => {
+      if (next === visible.value) return;
+      visible.value = next;
+      emit(next ? 'open' : 'close');
+    });
     watch(
-      () => props.modelValue,
-      (newValue) => {
-        if (newValue === visible.value) {
-          return;
-        }
-        visible.value = newValue;
-        applyScrollLock(newValue);
-        emit(newValue ? 'open' : 'close');
+      [wrapper, visible, () => props.showMask, () => props.zIndex],
+      ([node, active, modal, order], _, cleanup) => {
+        if (node && active) cleanup(attachOverlay(node, { modal, order, lock: modal, close: onMaskClicked }));
       },
+      { flush: 'post' },
     );
-
-    onBeforeMount(() => {
-      visible.value = props.modelValue;
-    });
-
-    onMounted(() => {
-      mounted.value = true;
-      document.addEventListener('keydown', onKeydown);
-      if (visible.value) {
-        applyScrollLock(true);
-      }
-    });
-
-    onBeforeUnmount(() => {
-      document.removeEventListener('keydown', onKeydown);
-      applyScrollLock(false);
-    });
+    onMounted(() => { mounted.value = true; });
 
     return {
       visible,
+      wrapper,
       mounted,
       wrapperStyles,
       panelStyles,
@@ -243,9 +203,12 @@ export default defineComponent({
     position: relative;
     max-width: calc(100vw - 32px);
     max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overscroll-behavior: contain;
     overflow: auto;
     box-sizing: border-box;
     background: var(--a-surface, var(--bg-bright));
+    background-image: var(--a-surface-sheen, none);
     -webkit-backdrop-filter: var(--a-surface-backdrop, none);
     backdrop-filter: var(--a-surface-backdrop, none);
     border: 1px solid var(--a-surface-border-color, transparent);

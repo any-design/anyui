@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="container"
     :class="{
       'a-table': true,
       'a-table--striped': striped,
@@ -17,6 +18,7 @@
             v-for="column in columns"
             :key="column.key"
             class="a-table__th"
+            scope="col"
             :style="getCellStyle(column)"
           >
             {{ column.title }}
@@ -28,7 +30,9 @@
           v-for="(row, index) in data"
           :key="index"
           class="a-table__row"
+          :tabindex="onRowClick ? 0 : undefined"
           @click="onRowClicked(row, index)"
+          @keydown="onRowKeydown($event, row, index)"
         >
           <td
             v-for="column in columns"
@@ -58,7 +62,8 @@
 
 <script lang="ts">
 import type { CSSProperties, PropType } from 'vue';
-import { defineComponent } from 'vue';
+import { defineComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import { activateOnKey, observeTableScroll } from '../../../../svelte/src/internal/a11y.js';
 
 import AEmpty from '../empty/AEmpty.vue';
 
@@ -71,6 +76,7 @@ export default defineComponent({
     AEmpty,
   },
   props: {
+    onRowClick: Function as PropType<(row: TableRow, index: number) => void>,
     // the column definitions of the table.
     columns: {
       type: Array as PropType<TableColumn[]>,
@@ -103,7 +109,16 @@ export default defineComponent({
     },
   },
   emits: ['row-click'],
-  setup(_, { emit }) {
+  setup(props, { emit }) {
+    const container = ref<HTMLElement>();
+    let stopObserving: (() => void) | undefined;
+    onMounted(() => { if (container.value) stopObserving = observeTableScroll(container.value); });
+    onBeforeUnmount(() => stopObserving?.());
+
+    const onRowKeydown = (event: KeyboardEvent, row: TableRow, index: number) => {
+      if (!props.onRowClick || event.target !== event.currentTarget) return;
+      activateOnKey(event, () => emit('row-click', row, index));
+    };
     const getColStyle = (column: TableColumn): CSSProperties => {
       if (typeof column.width === 'number') {
         return { width: `${column.width}px` };
@@ -133,6 +148,8 @@ export default defineComponent({
     };
 
     return {
+      container,
+      onRowKeydown,
       getColStyle,
       getCellStyle,
       formatCell,
@@ -146,8 +163,9 @@ export default defineComponent({
 .a-table {
   width: 100%;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: auto;
   background: var(--a-surface, var(--bg-bright));
+  background-image: var(--a-surface-sheen, none);
   -webkit-backdrop-filter: var(--a-surface-backdrop, none);
   backdrop-filter: var(--a-surface-backdrop, none);
   // render the hairline as an inset shadow instead of `border: 1px` — a real
@@ -163,6 +181,16 @@ export default defineComponent({
     border-radius: var(--a-radius-lg, 18px);
   }
 
+  &:focus-visible,
+  &__row:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  &__row[tabindex] {
+    cursor: pointer;
+  }
+
   &__inner {
     width: 100%;
     border-collapse: collapse;
@@ -170,7 +198,7 @@ export default defineComponent({
 
   &__th {
     padding: 12px 16px;
-    font-size: 12.5px;
+    font-size: var(--a-font-size-xs, 12px);
     font-weight: 700;
     line-height: 18px;
     text-align: left;
@@ -184,7 +212,7 @@ export default defineComponent({
 
   &__td {
     padding: 12px 16px;
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     line-height: 22px;
     color: var(--text);
     border-bottom: 1px solid var(--line);
@@ -218,7 +246,7 @@ export default defineComponent({
 
     .a-empty__text {
       margin-top: 12px;
-      font-size: 13px;
+      font-size: var(--a-font-size-sm, 13px);
     }
   }
 }

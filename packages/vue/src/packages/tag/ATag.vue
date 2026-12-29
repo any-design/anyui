@@ -13,8 +13,7 @@
 </template>
 
 <script lang="ts">
-import Color from 'color';
-import type { CSSProperties, PropType} from 'vue';
+import type { CSSProperties, PropType } from 'vue';
 import { defineComponent, computed } from 'vue';
 
 export default defineComponent({
@@ -41,19 +40,10 @@ export default defineComponent({
     },
   },
   setup(props) {
-    const tagStyle = computed<Partial<CSSProperties> | undefined>(() => {
-      const bgColorVal = props.bgColor || props.color;
-      return {
-        ...(bgColorVal
-          ? {
-              backgroundColor: bgColorVal.startsWith('var')
-                ? bgColorVal
-                : new Color(bgColorVal).alpha(0.2).toString(),
-            }
-          : null),
-        color: props.color,
-      };
-    });
+    const tagStyle = computed<CSSProperties>(() => ({
+      backgroundColor: props.bgColor || (props.color ? `color-mix(in srgb, ${props.color} 12%, transparent)` : undefined),
+      color: props.color || undefined,
+    }));
 
     return {
       tagStyle,
@@ -63,19 +53,24 @@ export default defineComponent({
 </script>
 
 <style lang="scss">
+// tags sit one step below controls: 20 / 24 / 28px tall, rounded like a
+// button by default and a pill with `round`
 .a-tag {
-  height: 26px;
-  padding: 6px 16px;
+  height: 24px;
+  padding: 0 10px;
   background: var(--a-surface-control, var(--bg-bright));
+  background-image: var(--a-control-sheen, none);
   border: 1px solid var(--a-surface-border-color, transparent);
   color: var(--text);
   box-sizing: border-box;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  line-height: 14px;
-  border-radius: var(--a-radius-full, 999px);
+  gap: 4px;
+  font-size: var(--a-font-size-sm, 13px);
+  font-weight: 500;
+  line-height: 1;
+  border-radius: var(--a-radius-sm, 10px);
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     var(--a-shadow-xs, 1px 2px 8px var(--shadow-6));
@@ -83,14 +78,17 @@ export default defineComponent({
 }
 .a-tag--small {
   height: 20px;
-  padding: 4px 10px;
-  font-size: 10px;
-  line-height: 10px;
+  padding: 0 8px;
+  font-size: var(--a-font-size-xs, 12px);
+  border-radius: var(--a-radius-xs, 6px);
 }
 .a-tag--large {
-  height: 32px;
-  padding: 8px 20px;
-  font-size: 15px;
-  line-height: 16px;
+  height: 28px;
+  padding: 0 12px;
+  font-size: var(--a-font-size, 14px);
+  border-radius: var(--a-radius-sm, 10px);
+}
+.a-tag.a-tag--round {
+  border-radius: var(--a-radius-full, 999px);
 }
 </style>

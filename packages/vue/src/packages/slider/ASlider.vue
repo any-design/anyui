@@ -6,6 +6,8 @@
       'a-slider--dragging': dragging,
     }"
     :style="wrapperStyle"
+    v-bind="controlAttrs()"
+    @focusout="notifyBlur"
     role="slider"
     :tabindex="disabled ? -1 : 0"
     :aria-valuemin="min"
@@ -32,11 +34,11 @@
 </template>
 
 <script lang="ts">
-import type { Handler } from 'mitt';
-import { computed, defineComponent, getCurrentInstance, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useControlField } from '../formItem/useFieldEvents';
+import { sliderKeyValue, sliderValue } from '../../../../svelte/src/internal/slider.js';
+import { computed, defineComponent, ref, watch } from 'vue';
 
-import { formatStyleSize, getCertainParent } from '../../utils';
-import type { FormItemEventEmitter } from '../formItem/bus';
+import { formatStyleSize } from '../../utils';
 
 export default defineComponent({
   name: 'ASlider',
@@ -78,23 +80,7 @@ export default defineComponent({
     const dragging = ref(false);
     const hovering = ref(false);
 
-    const formItemParent = getCertainParent('AFormItem', getCurrentInstance());
-    let formItemEventEmitter: FormItemEventEmitter | undefined;
-    if (formItemParent) {
-      formItemEventEmitter = formItemParent.exposed?.emitter as FormItemEventEmitter;
-    }
-
-    const stepDecimals = computed(() => {
-      const stepStr = `${props.step}`;
-      const dotIndex = stepStr.indexOf('.');
-      return dotIndex === -1 ? 0 : stepStr.length - dotIndex - 1;
-    });
-
-    const clamp = (value: number) => {
-      const stepped = props.min + Math.round((value - props.min) / props.step) * props.step;
-      const fixed = Number(stepped.toFixed(stepDecimals.value));
-      return Math.min(props.max, Math.max(props.min, fixed));
-    };
+    const clamp = (value: number) => sliderValue(value, props.min, props.max, props.step);
 
     const percent = computed(() => {
       if (props.max <= props.min) {
@@ -122,7 +108,7 @@ export default defineComponent({
 
     const emitChange = () => {
       emit('change', storedValue.value);
-      formItemEventEmitter?.emit('change');
+      control.notifyChange();
     };
 
     const valueFromPointer = (clientX: number) => {
@@ -139,7 +125,7 @@ export default defineComponent({
     };
 
     const handlePointerDown = (e: PointerEvent) => {
-      if (props.disabled || e.button !== 0) {
+      if (props.disabled || e.button !== 0 || !e.isPrimary) {
         return;
       }
       e.preventDefault();
@@ -150,12 +136,14 @@ export default defineComponent({
       setValue(valueFromPointer(e.clientX));
 
       const handleMove = (moveEvent: PointerEvent) => {
-        setValue(valueFromPointer(moveEvent.clientX));
+        if (moveEvent.pointerId === e.pointerId) setValue(valueFromPointer(moveEvent.clientX));
       };
       const handleUp = (upEvent: PointerEvent) => {
+        if (upEvent.pointerId !== e.pointerId) return;
         target.removeEventListener('pointermove', handleMove);
         target.removeEventListener('pointerup', handleUp);
         target.removeEventListener('pointercancel', handleUp);
+        target.removeEventListener('lostpointercapture', handleUp);
         if (target.hasPointerCapture(upEvent.pointerId)) {
           target.releasePointerCapture(upEvent.pointerId);
         }
@@ -165,61 +153,37 @@ export default defineComponent({
       target.addEventListener('pointermove', handleMove);
       target.addEventListener('pointerup', handleUp);
       target.addEventListener('pointercancel', handleUp);
+      target.addEventListener('lostpointercapture', handleUp);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (props.disabled) {
         return;
       }
-      let next: number | undefined;
-      switch (e.key) {
-        case 'ArrowRight':
-        case 'ArrowUp':
-          next = storedValue.value + props.step;
-          break;
-        case 'ArrowLeft':
-        case 'ArrowDown':
-          next = storedValue.value - props.step;
-          break;
-        case 'Home':
-          next = props.min;
-          break;
-        case 'End':
-          next = props.max;
-          break;
-        default:
-          return;
-      }
+      const next = sliderKeyValue(e.key, storedValue.value, props.min, props.max, props.step);
+      if (next === undefined) return;
       e.preventDefault();
+      if (next === storedValue.value) return;
       setValue(next);
       emitChange();
     };
 
-    const handleClear: Handler = () => {
+    const handleClear = () => {
       storedValue.value = clamp(props.min);
       emit('update:modelValue', storedValue.value);
     };
+    const control = useControlField(handleClear);
 
     watch(
-      () => props.modelValue,
+      () => [props.modelValue, props.min, props.max, props.step],
       () => {
         storedValue.value = clamp(props.modelValue);
       },
+      { immediate: true },
     );
 
-    onBeforeMount(() => {
-      storedValue.value = clamp(props.modelValue);
-    });
-
-    onMounted(() => {
-      formItemEventEmitter?.on('clear', handleClear);
-    });
-
-    onUnmounted(() => {
-      formItemEventEmitter?.off('clear', handleClear);
-    });
-
     return {
+      ...control,
       trackRef,
       storedValue,
       dragging,
@@ -241,7 +205,8 @@ export default defineComponent({
   width: 100%;
   height: 24px;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
+  max-width: 100%;
   outline: none;
   box-sizing: border-box;
 
@@ -259,7 +224,7 @@ export default defineComponent({
     left: 0;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--primary), var(--primary-85));
+    background: linear-gradient(90deg, var(--primary), var(--a-control-accent, var(--primary)));
   }
 
   &__thumb {
@@ -269,7 +234,8 @@ export default defineComponent({
     height: 20px;
     border-radius: 50%;
     background: var(--a-surface-control, var(--bg-bright, #fff));
-    border: 2px solid var(--primary);
+    background-image: var(--a-control-sheen, none);
+    border: 2px solid var(--a-control-accent, var(--primary));
     box-sizing: border-box;
     box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--primary) 55%, transparent);
     transform: translate(-50%, -50%);
@@ -286,11 +252,12 @@ export default defineComponent({
     padding: 2px 8px;
     border-radius: var(--a-radius-full, 999px);
     background: var(--a-surface-control, var(--bg-bright));
+    background-image: var(--a-control-sheen, none);
     box-shadow:
       var(--a-surface-highlight, 0 0 #0000),
       var(--a-shadow-xs, 0px 2px 8px var(--shadow-5));
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--a-font-size-xs, 12px);
     line-height: 18px;
     white-space: nowrap;
     pointer-events: none;
@@ -312,6 +279,8 @@ export default defineComponent({
 
 .a-slider:focus-visible {
   .a-slider__thumb {
+    outline: 2px solid var(--a-primary-text, var(--primary));
+    outline-offset: 2px;
     box-shadow:
       var(--a-focus-ring, 0 0 0 3px var(--primary-18)),
       0 2px 8px -2px color-mix(in srgb, var(--primary) 55%, transparent);

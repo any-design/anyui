@@ -95,7 +95,10 @@ export default defineComponent({
   width: 100%;
   display: grid;
   grid-template-columns: repeat(var(--a-grid-columns), minmax(var(--a-grid-min-col-width), 1fr));
-  gap: var(--a-grid-row-gap) var(--a-grid-column-gap);
+  // Even a full-width card spans all 23 internal gutters of a 24-column grid.
+  // Shrink the gutters when the grid is narrower than their combined width.
+  row-gap: var(--a-grid-row-gap);
+  column-gap: min(var(--a-grid-column-gap), calc(100% / var(--a-grid-columns)));
   align-items: var(--a-grid-align);
   justify-content: var(--a-grid-justify);
   box-sizing: border-box;

@@ -36,12 +36,12 @@ export default defineComponent({
     // the primary color, by default it's the primary color in the theme
     primaryColor: {
       type: String,
-      default: 'var(--primary)',
+      default: 'var(--a-primary-text, var(--primary))',
     },
     // the secondary color, by default it's the secondary color in the theme
     secondaryColor: {
       type: String,
-      default: 'var(--secondary)',
+      default: 'var(--a-secondary-text, var(--secondary))',
     },
     // the split position in the gradient, a percentage
     splitPercent: {
@@ -88,7 +88,15 @@ export default defineComponent({
 }
 
 .a-gradient-text--glow {
-  filter: drop-shadow(0 2px 12px var(--primary-40, transparent))
-    drop-shadow(0 4px 24px var(--secondary-20, transparent));
+  filter: drop-shadow(0 2px 6px var(--primary-18, transparent));
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .a-gradient-text {
+    background: none !important;
+    -webkit-text-fill-color: currentColor;
+    color: var(--text);
+    filter: none;
+  }
 }
 </style>

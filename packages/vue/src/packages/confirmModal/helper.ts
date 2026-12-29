@@ -7,6 +7,7 @@ import type { ConfirmModalOptions } from './types';
 const DESTROY_DELAY = 400;
 
 export const confirmModal = (options: ConfirmModalOptions = {}): Promise<boolean> => {
+  if (typeof document === 'undefined') return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
     const mountNode = document.createElement('div');
 

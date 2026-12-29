@@ -4,25 +4,34 @@
     :class="{
       'a-radio-button': true,
       'a-radio-button--selected': selected,
+      'a-radio-button--disabled': disabled,
     }"
+    role="radio"
+    :tabindex="disabled ? -1 : 0"
+    :aria-disabled="disabled || undefined"
+    :aria-checked="selected"
     @click="handleClicked"
+    @keydown="handleKeydown"
   >
-    {{ labelText }}
+    <slot>{{ labelText }}</slot>
   </div>
 </template>
 
 <script lang="ts">
-import type { PropType} from 'vue';
-import { computed, defineComponent, inject, ref } from 'vue';
+import type { PropType } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
 
 import type { ARadioGroupItem } from '../radioGroup/types';
 
-import { GET_PARENT_CONTAINER_RECT, GET_PADDING_VALUE } from './constants';
+import { activateOnKey, radioButtonPosition } from '../../../../svelte/src/internal/a11y.js';
 
 export default defineComponent({
   name: 'ARadioButton',
   props: {
-    // a object match the type { label: string, value: string }, it will be rendered as a radio button
+    label: [String, Number],
+    value: [String, Number],
+    disabled: Boolean,
+    // The group also passes its normalized option through the legacy item prop.
     item: {
       type: Object as PropType<ARadioGroupItem>,
     },
@@ -35,47 +44,18 @@ export default defineComponent({
   setup(props, { emit }) {
     const button = ref<HTMLElement | undefined>();
 
-    const getParentContainerRect =
-      inject<typeof document.body.getBoundingClientRect>(GET_PARENT_CONTAINER_RECT);
-
-    const getPaddingValue = inject<() => number>(GET_PADDING_VALUE);
-
-    const labelText = computed(() => {
-      const label = props.item?.label;
-      if (typeof label === 'string' || typeof label === 'number') {
-        return label;
-      }
-      return props.item?.value ?? '-';
-    });
-
-    const getPosition = () => {
-      if (!button.value || !getParentContainerRect) {
-        return;
-      }
-      const buttonRect = button.value.getBoundingClientRect();
-      const parentRect = getParentContainerRect();
-
-      const relativeLeft = buttonRect.left - parentRect.left - (getPaddingValue?.() || 6);
-
-      return {
-        width: buttonRect.width,
-        left: relativeLeft,
-      };
-    };
-
+    const optionValue = computed(() => props.item?.value ?? props.value);
+    const labelText = computed(() => props.item?.label ?? props.label ?? optionValue.value ?? '');
     const handleClicked = () => {
-      if (typeof props.item?.value === 'undefined' || props.item?.value === null || !button.value) {
-        return;
-      }
-      // will be emitted when user clicked the button
-      emit('click', {
-        value: props.item.value,
-        position: getPosition(),
-      });
+      if (props.disabled) return;
+      emit('click', { value: optionValue.value, position: radioButtonPosition(button.value) });
     };
+
+    const handleKeydown = (event: KeyboardEvent) => activateOnKey(event, handleClicked);
 
     return {
       handleClicked,
+      handleKeydown,
       button,
       labelText,
     };
@@ -89,26 +69,51 @@ export default defineComponent({
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 36px;
-  padding: 0px 18px;
+  height: var(--a-control-height, 40px);
+  padding: 0 18px;
   box-sizing: border-box;
   color: var(--text-secondary);
+  font-size: var(--a-font-size, 14px);
   font-weight: 600;
+  letter-spacing: 0.05rem;
   line-height: 1;
   z-index: 5;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 200ms ease,
+  border-radius: var(--a-radio-button-radius, var(--a-radius-xs, 6px));
+  transition: color var(--anim-duration, 200ms) var(--a-ease-soft, ease),
+    box-shadow var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease),
     transform var(--anim-duration-quick, 120ms) var(--a-ease-spring, ease);
 }
-.a-radio-button:hover:not(.a-radio-button--selected) {
-  color: var(--primary);
+.a-radio-button:where(:not(.a-radio-button-group__buttons > *)) {
+  border: 1px solid var(--a-surface-border-color, var(--line));
+  border-radius: var(--a-control-radius, 14px);
+  background-color: var(--a-surface-control, var(--bg-bright));
 }
-.a-radio-button:active:not(.a-radio-button--selected) {
+.a-radio-button:focus-visible {
+  outline: none;
+  box-shadow: var(--a-focus-ring, 0 0 0 3px var(--primary-18));
+}
+.a-radio-button:hover:not(.a-radio-button--selected, .a-radio-button--disabled) {
+  color: var(--a-primary-text, var(--primary));
+}
+.a-radio-button:active:not(.a-radio-button--selected, .a-radio-button--disabled) {
   transform: scale(0.96);
 }
 .a-radio-button--selected {
   color: var(--text-btn);
+  background-color: var(--a-primary-fill, var(--primary));
   cursor: default;
+}
+.a-radio-button--disabled {
+  cursor: not-allowed;
+
+  &:not(.a-radio-button--selected) {
+    color: var(--text-disabled);
+    background-color: var(--bg-disabled);
+  }
+  &.a-radio-button--selected {
+    background-color: color-mix(in srgb, var(--a-primary-fill, var(--primary)) 42%, #415370);
+  }
 }
 </style>

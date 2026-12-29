@@ -21,6 +21,7 @@
     @click="onButtonClicked"
     @keydown="onKeyDown"
     @keyup="onKeyUp"
+    @blur="cancelSpace"
   >
     <Icon v-if="icon && iconPosition === 'leading' && !loading" :icon="icon" />
     <span v-if="loading" class="a-button__loading">
@@ -28,7 +29,7 @@
         <Icon :icon="loadingIcon"></Icon>
       </span>
     </span>
-    <span class="a-button__inner" :style="{ visibility: loading ? 'hidden' : 'visible' }"
+    <span class="a-button__inner" :style="{ opacity: loading ? 0 : 1 }"
       ><slot></slot
     ></span>
     <Icon v-if="icon && iconPosition === 'trailing' && !loading" :icon="icon" />
@@ -115,17 +116,22 @@ export default defineComponent({
       emit('click', e);
     };
 
+    let spacePressed = false;
+    const cancelSpace = () => { spacePressed = false; };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target !== event.currentTarget || event.defaultPrevented) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
+      if (event.key === ' ' && !event.repeat) spacePressed = !props.disabled && !props.loading;
       if (event.key === 'Enter' && !event.repeat && !props.disabled && !props.loading) {
         (event.currentTarget as HTMLElement).click();
       }
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.target !== event.currentTarget || event.defaultPrevented || event.key !== ' ') return;
+      if (event.target !== event.currentTarget || event.key !== ' ' || !spacePressed) return;
+      cancelSpace();
+      if (event.defaultPrevented) return;
       event.preventDefault();
       if (!props.disabled && !props.loading) (event.currentTarget as HTMLElement).click();
     };
@@ -135,6 +141,7 @@ export default defineComponent({
       onButtonClicked,
       onKeyDown,
       onKeyUp,
+      cancelSpace,
     };
   },
 });
@@ -156,18 +163,21 @@ export default defineComponent({
   justify-content: center;
   text-align: center;
   position: relative;
-  height: 42px;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--a-control-height, 40px);
   line-height: 30px;
   padding: 4px 20px;
   background: var(--a-surface-control, var(--bg));
-  border-radius: var(--a-radius, 14px);
+  background-image: var(--a-control-sheen, none);
+  border-radius: var(--a-control-radius, 14px);
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     var(--a-shadow-sm, 0 4px 10px var(--shadow-6));
-  font-size: 14px;
+  font-size: var(--a-font-size, 14px);
   font-weight: 600;
   letter-spacing: 0.05rem;
-  color: var(--primary);
+  color: var(--a-primary-text, var(--primary));
   cursor: pointer;
   border: 1px solid var(--primary);
   user-select: none;
@@ -180,10 +190,10 @@ export default defineComponent({
     filter var(--anim-duration-quick, 120ms) ease;
 
   &__inner {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
     color: inherit;
   }
 
@@ -200,7 +210,7 @@ export default defineComponent({
     border-radius: inherit;
     color: inherit;
     cursor: not-allowed;
-    transition: background-color 120ms ease;
+    transition: background-color var(--anim-duration-quick, 120ms) var(--a-ease-soft, ease-out);
     font-size: 1.2em;
   }
 
@@ -211,7 +221,9 @@ export default defineComponent({
 
     svg {
       display: block;
-      animation: 0.75s a-button-spinner ease 0s infinite;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: 0.75s a-button-spinner ease 0s infinite;
+      }
     }
   }
 }
@@ -235,21 +247,21 @@ export default defineComponent({
   border-radius: var(--a-radius-full, 999px);
 }
 .a-button.a-button--large {
-  font-size: 16px;
-  line-height: 36px;
+  font-size: var(--a-font-size-lg, 16px);
+  line-height: 34px;
   padding: 6px 24px;
-  height: 52px;
-  border-radius: var(--a-radius-lg, 18px);
+  height: var(--a-control-height-lg, 48px);
+  border-radius: var(--a-control-radius-lg, 18px);
 }
 .a-button.a-button--large.a-button--round {
   border-radius: var(--a-radius-full, 999px);
 }
 .a-button.a-button--small {
-  font-size: 12px;
-  line-height: 30px;
+  font-size: var(--a-font-size-xs, 12px);
+  line-height: 24px;
   padding: 3px 14px;
-  height: 32px;
-  border-radius: var(--a-radius-sm, 10px);
+  height: var(--a-control-height-sm, 32px);
+  border-radius: var(--a-control-radius-sm, 10px);
 }
 .a-button.a-button--small.a-button--round {
   border-radius: var(--a-radius-full, 999px);
@@ -267,7 +279,7 @@ export default defineComponent({
 
 @mixin coloredButton($color) {
   .a-button.a-button--#{$color} {
-    background: var(--#{$color});
+    background: var(--a-#{$color}-fill, var(--#{$color}));
     color: var(--text-btn);
     border: none;
     box-shadow:
@@ -277,7 +289,7 @@ export default defineComponent({
   }
   .a-button.a-button--#{$color}:hover {
     filter: none;
-    background: var(--#{$color}-85);
+    background: color-mix(in srgb, var(--a-#{$color}-fill, var(--#{$color})) 94%, #001220);
     box-shadow:
       var(--a-surface-highlight, 0 0 #0000),
       0 8px 22px -6px color-mix(in srgb, var(--#{$color}) 62%, transparent),
@@ -285,7 +297,7 @@ export default defineComponent({
   }
   .a-button.a-button--#{$color}:active {
     filter: none;
-    background: var(--#{$color}-75);
+    background: color-mix(in srgb, var(--a-#{$color}-fill, var(--#{$color})) 85%, #001220);
     box-shadow:
       var(--a-surface-highlight, 0 0 #0000),
       0 4px 12px -4px color-mix(in srgb, var(--#{$color}) 48%, transparent);
@@ -302,12 +314,12 @@ export default defineComponent({
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     0 6px 18px -6px color-mix(in srgb, var(--primary) 50%, transparent);
-  background: linear-gradient(42deg, var(--primary), var(--secondary));
+  background: linear-gradient(42deg, var(--a-primary-fill, var(--primary)), var(--a-secondary-fill, var(--secondary)));
   color: var(--text-btn);
   border: none;
 }
 .a-button.a-button--gradient-reverse {
-  background: linear-gradient(42deg, var(--secondary), var(--primary));
+  background: linear-gradient(42deg, var(--a-secondary-fill, var(--secondary)), var(--a-primary-fill, var(--primary)));
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     0 6px 18px -6px color-mix(in srgb, var(--secondary) 50%, transparent);
@@ -316,7 +328,7 @@ export default defineComponent({
 }
 
 .a-button.a-button--depth {
-  background: linear-gradient(180deg, var(--primary-l-6) 36%, var(--primary-d-4));
+  background: linear-gradient(180deg, var(--a-primary-fill, var(--primary)) 36%, color-mix(in srgb, var(--a-primary-fill, var(--primary)) 80%, #001220));
   box-shadow:
     var(--a-surface-highlight, 0 0 #0000),
     0 6px 18px -6px color-mix(in srgb, var(--primary) 50%, transparent);
@@ -339,7 +351,7 @@ export default defineComponent({
   border: none;
   background: var(--bg-disabled) !important;
   color: var(--text-disabled) !important;
-  box-shadow: 0 3px 12px var(--shadow-5);
+  box-shadow: none;
   cursor: not-allowed;
 }
 .a-button.a-button--disabled:hover,

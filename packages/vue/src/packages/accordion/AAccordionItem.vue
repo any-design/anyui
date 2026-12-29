@@ -35,7 +35,7 @@
 
 <script lang="ts">
 import type { PropType } from 'vue';
-import { computed, defineComponent, inject, ref } from 'vue';
+import { computed, defineComponent, inject } from 'vue';
 import { Icon } from '@iconify/vue';
 
 import ACollapse from '@/packages/collapse/ACollapse.vue';
@@ -72,12 +72,14 @@ export default defineComponent({
     },
   },
   setup(props) {
-    const ctx = inject(ACCORDION_CONTEXT, undefined as any);
-    const expanded = ctx ? ctx.isItemExpanded(props.value) : ref(false);
+    const ctx = inject(ACCORDION_CONTEXT);
+    const index = ctx?.nextIndex() ?? 0;
+    const key = computed(() => props.value ?? index);
+    const expanded = computed(() => ctx?.isItemExpanded(key.value) ?? false);
 
     const toggle = () => {
       if (props.disabled) return;
-      ctx?.toggle(props.value);
+      ctx?.toggle(key.value);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -133,6 +135,12 @@ export default defineComponent({
       // Keep the active wash full-size; only the foreground should press.
       --a-accordion-foreground-scale: 0.985;
     }
+    // inset ring: the item clips its corners, so an outer ring would be cut off
+    &:focus-visible {
+      outline: none;
+      background: var(--a-item-hover-bg, var(--bg-hover));
+      box-shadow: inset 0 0 0 2px var(--primary-60, var(--primary));
+    }
   }
 
   &__icon {
@@ -148,7 +156,7 @@ export default defineComponent({
 
   &__title {
     flex: 1;
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     color: var(--text);
     font-weight: 600;
     letter-spacing: 0.04rem;
@@ -177,7 +185,7 @@ export default defineComponent({
     padding: 4px 18px 18px;
     box-sizing: border-box;
     color: var(--text-secondary);
-    font-size: 14px;
+    font-size: var(--a-font-size, 14px);
     line-height: 1.65;
   }
 
@@ -189,13 +197,13 @@ export default defineComponent({
   &--expanded {
     .a-accordion-item__arrow {
       --a-accordion-arrow-rotate: 180deg;
-      color: var(--primary);
+      color: var(--a-primary-text, var(--primary));
     }
     .a-accordion-item__title {
-      color: var(--primary);
+      color: var(--a-primary-text, var(--primary));
     }
     .a-accordion-item__icon {
-      color: var(--primary);
+      color: var(--a-primary-text, var(--primary));
     }
     // a whisper of primary wash on the open item so the active panel feels alive
     .a-accordion-item__header {
